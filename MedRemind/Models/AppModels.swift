@@ -10,13 +10,22 @@ import FirebaseFirestore
 
 enum ProfileType: String, Codable, CaseIterable {
     case personal = "Personal"
-    case caregiver = "Cuidador"
+    case family = "Familiar / Cuidador"
 }
 
 enum MedicationStatus: String, Codable, CaseIterable {
     case active = "Activo"
     case paused = "Pausado"
     case finished = "Finalizado"
+}
+
+enum MedicationCategory: String, Codable, CaseIterable {
+    case general = "General"
+    case pressure = "Presión"
+    case pain = "Dolor / Inflamación"
+    case infection = "Infección"
+    case vitamins = "Vitaminas"
+    case chronic = "Crónico"
 }
 
 enum DoseStatus: String, Codable, CaseIterable {
@@ -36,16 +45,24 @@ struct Medication: Identifiable, Codable {
     var name: String
     var dose: String
     var frequency: String
+    var intervalHours: Int = 8
+    var category: MedicationCategory = .general
     var startDate: Date
     var endDate: Date
     var userId: String
     var status: MedicationStatus
+    
+    var dailyMaxDoses: Int {
+        guard intervalHours > 0 else { return 1 }
+        return max(1, 24 / intervalHours)
+    }
 }
 
 struct DoseLog: Identifiable, Codable {
     @DocumentID var id: String?
     var medicationId: String
     var medicationName: String
+    var category: MedicationCategory = .general
     var userId: String
     var takenAt: Date
     var status: DoseStatus
