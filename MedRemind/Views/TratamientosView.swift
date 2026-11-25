@@ -11,20 +11,21 @@ struct MedicationListView: View {
     let userId: String
     @ObservedObject var medVM: MedicationViewModel
     @State private var showingAddForm = false
+    @State private var showingCategoryManager = false
     @State private var selectedMed: Medication?
     @State private var selectedCategoryFilter: String = "Todas"
     @State private var medToDelete: Medication?
     @State private var showDeleteConfirmation = false
     
     var categoryOptions: [String] {
-        ["Todas"] + MedicationCategory.allCases.map { $0.rawValue }
+        ["Todas"] + medVM.allAvailableCategories
     }
     
     var filteredMedications: [Medication] {
         if selectedCategoryFilter == "Todas" {
             return medVM.medications
         }
-        return medVM.medications.filter { $0.category.rawValue == selectedCategoryFilter }
+        return medVM.medications.filter { $0.category == selectedCategoryFilter }
     }
     
     var body: some View {
@@ -68,7 +69,7 @@ struct MedicationListView: View {
                                             Text(med.name)
                                                 .font(.headline)
                                                 .foregroundStyle(.primary)
-                                            Text(med.category.rawValue)
+                                            Text(med.category)
                                                 .font(.caption2.bold())
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 2)
@@ -112,11 +113,22 @@ struct MedicationListView: View {
             }
             .navigationTitle("Tratamientos")
             .toolbar {
-                Button {
-                    showingAddForm = true
-                } label: {
-                    Image(systemName: "plus")
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showingCategoryManager = true
+                    } label: {
+                        Label("Categorías", systemImage: "tag")
+                    }
+                    
+                    Button {
+                        showingAddForm = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
                 }
+            }
+            .sheet(isPresented: $showingCategoryManager) {
+                CategoryManagerView(userId: userId, medVM: medVM)
             }
             .sheet(isPresented: $showingAddForm) {
                 MedicationFormView(userId: userId, medVM: medVM, existingMed: nil)
@@ -146,6 +158,86 @@ struct MedicationListView: View {
     }
 }
 
+// MARK: - Vista para Crear y Eliminar Categorías Personalizadas
+struct CategoryManagerView: View {
+    @Environment(\.dismiss) var dismiss
+    let userId: String
+    @ObservedObject var medVM: MedicationViewModel
+    @State private var newCategoryName = ""
+    
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Crear nueva categoría") {
+                    HStack {
+                        TextField("Ej. Alergias, Corazón, Diabetes...", text: $newCategoryName)
+                        Button {
+                            medVM.addCustomCategory(name: newCategoryName, userId: userId)
+                            newCategoryName = ""
+                        } label: {
+                            Text("Agregar")
+                                .bold()
+                        }
+                        .disabled(newCategoryName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+                
+                Section("Mis categorías personalizadas") {
+                    if medVM.customCategories.isEmpty {
+                        Text("Aún no has creado categorías personalizadas.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(medVM.customCategories) { cat in
+                            HStack {
+                                Image(systemName: "tag.fill")
+                                    .foregroundStyle(.blue)
+                                Text(cat.name)
+                                Spacer()
+                                Button(role: .destructive) {
+                                    medVM.deleteCustomCategory(cat)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .foregroundStyle(.red)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .onDelete { indexSet in
+                            indexSet.map { medVM.customCategories[$0] }.forEach(medVM.deleteCustomCategory)
+                        }
+                    }
+                }
+                
+                Section("Categorías predeterminadas del sistema") {
+                    ForEach(DefaultCategory.allCases, id: \.self) { defCat in
+                        HStack {
+                            Text(defCat.rawValue)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("Fija")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Categorías")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { dismiss() }
+                }
+            }
+            .alert("Aviso", isPresented: $medVM.showAlert) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(medVM.alertMessage)
+            }
+        }
+    }
+}
+
+// MARK: - Formulario de Medicamento
 struct MedicationFormView: View {
     @Environment(\.dismiss) var dismiss
     let userId: String
@@ -155,7 +247,7 @@ struct MedicationFormView: View {
     @State private var name = ""
     @State private var dose = ""
     @State private var intervalHours = 8
-    @State private var category: MedicationCategory = .general
+    @State private var category: String = "General"
     @State private var startDate = Date()
     @State private var endDate = Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
     @State private var status: MedicationStatus = .active
@@ -176,8 +268,8 @@ struct MedicationFormView: View {
                     TextField("Dosis (ej. 50 mg, 1 tableta)", text: $dose)
                     
                     Picker("Categoría", selection: $category) {
-                        ForEach(MedicationCategory.allCases, id: \.self) { cat in
-                            Text(cat.rawValue).tag(cat)
+                        ForEach(medVM.allAvailableCategories, id: \.self) { cat in
+                            Text(cat).tag(cat)
                         }
                     }
                 }
