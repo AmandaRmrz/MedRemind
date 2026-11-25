@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 60;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -11,6 +11,9 @@
 		654982DA30B6692A00951D4B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 654982D930B6692A00951D4B /* ContentView.swift */; };
 		654982DC30B6692E00951D4B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 654982DB30B6692E00951D4B /* Assets.xcassets */; };
 		654982DF30B6692E00951D4B /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 654982DE30B6692E00951D4B /* Preview Assets.xcassets */; };
+		654982E930B66AFA00951D4B /* AppModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 654982E830B66AFA00951D4B /* AppModels.swift */; };
+		654982EF30B6727B00951D4B /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 654982EE30B6727B00951D4B /* FirebaseAuth */; };
+		654982F130B6729300951D4B /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 654982F030B6729300951D4B /* FirebaseFirestore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +22,7 @@
 		654982D930B6692A00951D4B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		654982DB30B6692E00951D4B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		654982DE30B6692E00951D4B /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		654982E830B66AFA00951D4B /* AppModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModels.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -26,6 +30,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				654982EF30B6727B00951D4B /* FirebaseAuth in Frameworks */,
+				654982F130B6729300951D4B /* FirebaseFirestore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -37,6 +43,7 @@
 			children = (
 				654982D630B6692A00951D4B /* MedRemind */,
 				654982D530B6692A00951D4B /* Products */,
+				654982ED30B6727B00951D4B /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -73,6 +80,7 @@
 		654982E530B669DC00951D4B /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				654982E830B66AFA00951D4B /* AppModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -91,6 +99,13 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		654982ED30B6727B00951D4B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -107,6 +122,10 @@
 			dependencies = (
 			);
 			name = MedRemind;
+			packageProductDependencies = (
+				654982EE30B6727B00951D4B /* FirebaseAuth */,
+				654982F030B6729300951D4B /* FirebaseFirestore */,
+			);
 			productName = MedRemind;
 			productReference = 654982D430B6692A00951D4B /* MedRemind.app */;
 			productType = "com.apple.product-type.application";
@@ -135,6 +154,9 @@
 				Base,
 			);
 			mainGroup = 654982CB30B6692A00951D4B;
+			packageReferences = (
+				654982EC30B6711B00951D4B /* XCLocalSwiftPackageReference "../../../Documents/firebase-ios-sdk" */,
+			);
 			productRefGroup = 654982D530B6692A00951D4B /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -162,6 +184,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				654982DA30B6692A00951D4B /* ContentView.swift in Sources */,
+				654982E930B66AFA00951D4B /* AppModels.swift in Sources */,
 				654982D830B6692A00951D4B /* MedRemindApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -366,6 +389,26 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		654982EC30B6711B00951D4B /* XCLocalSwiftPackageReference "../../../Documents/firebase-ios-sdk" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../../Documents/firebase-ios-sdk";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		654982EE30B6727B00951D4B /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 654982EC30B6711B00951D4B /* XCLocalSwiftPackageReference "../../../Documents/firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		654982F030B6729300951D4B /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 654982EC30B6711B00951D4B /* XCLocalSwiftPackageReference "../../../Documents/firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 654982CC30B6692A00951D4B /* Project object */;
 }
