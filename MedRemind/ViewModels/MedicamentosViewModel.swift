@@ -22,7 +22,6 @@ class MedicationViewModel: ObservableObject {
     private var logsListener: ListenerRegistration?
     private var categoriesListener: ListenerRegistration?
     
-    // Lista combinada: categorías por defecto + categorías creadas por el usuario
     var allAvailableCategories: [String] {
         let defaults = DefaultCategory.allCases.map { $0.rawValue }
         let customs = customCategories.map { $0.name }
@@ -69,11 +68,29 @@ class MedicationViewModel: ObservableObject {
             .max(by: { $0.takenAt < $1.takenAt })?.takenAt
     }
     
-    func nextDoseTime(for medication: Medication) -> Date? {
-        guard let lastDate = lastTakenDateToday(for: medication) else {
-            return nil
+    func scheduleHintText(for medication: Medication) -> String {
+        let takenCount = takenCountToday(for: medication)
+        
+        if medication.scheduleType == .timeOfDay {
+            if medication.takeInMorning && medication.takeInNight {
+                if takenCount == 0 {
+                    return "1ª toma: Mañana (\(medication.morningTimeRange))"
+                } else {
+                    return "2ª toma: Noche (\(medication.nightTimeRange))"
+                }
+            } else if medication.takeInMorning {
+                return "Tomar en la Mañana: \(medication.morningTimeRange)"
+            } else if medication.takeInNight {
+                return "Tomar en la Noche: \(medication.nightTimeRange)"
+            }
         }
-        return Calendar.current.date(byAdding: .hour, value: medication.intervalHours, to: lastDate)
+        
+        if let lastDate = lastTakenDateToday(for: medication),
+           let nextTime = Calendar.current.date(byAdding: .hour, value: medication.intervalHours, to: lastDate) {
+            return "Próxima toma: \(nextTime.formatted(date: .omitted, time: .shortened))"
+        } else {
+            return "Primera toma del día pendiente (Tómala ahora)"
+        }
     }
     
     func startListening(userId: String) {
@@ -117,13 +134,10 @@ class MedicationViewModel: ObservableObject {
         categoriesListener?.remove()
     }
     
-    // MARK: - Gestión de Categorías Personalizadas
-    
     func addCustomCategory(name: String, userId: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         
-        // Evitar duplicados (ignorando mayúsculas/minúsculas)
         if allAvailableCategories.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
             alertMessage = "La categoría '\(trimmed)' ya existe."
             showAlert = true
@@ -148,8 +162,6 @@ class MedicationViewModel: ObservableObject {
             }
         }
     }
-    
-    // MARK: - Gestión de Medicamentos y Dosis
     
     func saveMedication(_ medication: Medication) {
         do {
@@ -207,4 +219,19 @@ class MedicationViewModel: ObservableObject {
             showAlert = true
         }
     }
+    
+    func deleteDoseLog(_ log: DoseLog) {
+            guard let logId = log.id else { return }
+            db.collection("doseLogs").document(logId).delete { [weak self] error in
+                DispatchQueue.main.async {
+                    if let error = error {
+                        self?.alertMessage = "Error al deshacer toma: \(error.localizedDescription)"
+                        self?.showAlert = true
+                    } else {
+                        self?.alertMessage = "Se anuló el registro de \(log.medicationName). La dosis vuelve a estar pendiente."
+                        self?.showAlert = true
+                    }
+                }
+            }
+        }
 }

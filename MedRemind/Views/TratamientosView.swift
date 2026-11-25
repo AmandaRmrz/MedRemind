@@ -37,7 +37,6 @@ struct MedicationListView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
-                // Barra de filtros tipo lista desplegable (igual que en Historial)
                 HStack {
                     Menu {
                         ForEach(categoryOptions, id: \.self) { category in
@@ -120,7 +119,7 @@ struct MedicationListView: View {
                                                 .foregroundStyle(.blue)
                                                 .cornerRadius(6)
                                         }
-                                        Text("\(med.dose) • Cada \(med.intervalHours) \(med.intervalHours == 1 ? "hr" : "hrs") (\(med.dailyMaxDoses)/día)")
+                                        Text("\(med.dose) • \(med.scheduleSummary)")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -289,26 +288,50 @@ struct MedicationFormView: View {
     
     @State private var name = ""
     @State private var dose = ""
+    @State private var scheduleType: ScheduleType = .interval
     @State private var intervalHours = 8
+    
+    // Controles para Mañana y su rango de horas
+    @State private var takeInMorning = true
+    @State private var morningStart = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var morningEnd = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: Date()) ?? Date()
+    
+    // Controles para Noche y su rango de horas
+    @State private var takeInNight = false
+    @State private var nightStart = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var nightEnd = Calendar.current.date(bySettingHour: 22, minute: 0, second: 0, of: Date()) ?? Date()
+    
     @State private var category: String = "General"
     @State private var startDate = Date()
     @State private var endDate = Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
     @State private var status: MedicationStatus = .active
     @State private var isReminderActive = true
+    @State private var validationMessage = ""
     @State private var showValidationError = false
     
     let quickIntervals = [3, 4, 6, 8, 12, 24]
     
     var calculatedDailyDoses: Int {
-        max(1, 24 / max(1, intervalHours))
+        if scheduleType == .timeOfDay {
+            return (takeInMorning ? 1 : 0) + (takeInNight ? 1 : 0)
+        }
+        return max(1, 24 / max(1, intervalHours))
+    }
+    
+    var formattedMorningRange: String {
+        "\(morningStart.formatted(date: .omitted, time: .shortened)) - \(morningEnd.formatted(date: .omitted, time: .shortened))"
+    }
+    
+    var formattedNightRange: String {
+        "\(nightStart.formatted(date: .omitted, time: .shortened)) - \(nightEnd.formatted(date: .omitted, time: .shortened))"
     }
     
     var body: some View {
         NavigationStack {
             Form {
                 Section("Datos del Medicamento") {
-                    TextField("Nombre (ej. Losartán, Amoxicilina)", text: $name)
-                    TextField("Dosis (ej. 50 mg, 1 tableta)", text: $dose)
+                    TextField("Nombre (ej. Losartán, Melatonina)", text: $name)
+                    TextField("Dosis (ej. 1 tableta, 50 mg)", text: $dose)
                     
                     Picker("Categoría", selection: $category) {
                         ForEach(medVM.allAvailableCategories, id: \.self) { cat in
@@ -317,35 +340,74 @@ struct MedicationFormView: View {
                     }
                 }
                 
-                Section("Frecuencia y Dosis Diaria") {
-                    Stepper(value: $intervalHours, in: 1...24) {
-                        HStack {
-                            Text("Intervalo:")
-                            Spacer()
-                            Text("Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")")
-                                .bold()
-                                .foregroundStyle(.blue)
+                Section("Frecuencia y Horario") {
+                    Picker("Tipo de frecuencia", selection: $scheduleType) {
+                        ForEach(ScheduleType.allCases, id: \.self) { type in
+                            Text(type.rawValue).tag(type)
                         }
                     }
+                    .pickerStyle(.segmented)
                     
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(quickIntervals, id: \.self) { hrs in
-                                Button {
-                                    intervalHours = hrs
-                                } label: {
-                                    Text("\(hrs)h")
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(intervalHours == hrs ? Color.blue : Color(.systemGray5))
-                                        .foregroundColor(intervalHours == hrs ? .white : .primary)
-                                        .cornerRadius(8)
-                                }
-                                .buttonStyle(.plain)
+                    if scheduleType == .interval {
+                        Stepper(value: $intervalHours, in: 1...24) {
+                            HStack {
+                                Text("Intervalo:")
+                                Spacer()
+                                Text("Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")")
+                                    .bold()
+                                    .foregroundStyle(.blue)
                             }
                         }
-                        .padding(.vertical, 2)
+                        
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(quickIntervals, id: \.self) { hrs in
+                                    Button {
+                                        intervalHours = hrs
+                                    } label: {
+                                        Text("\(hrs)h")
+                                            .font(.caption.bold())
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(intervalHours == hrs ? Color.blue : Color(.systemGray5))
+                                            .foregroundColor(intervalHours == hrs ? .white : .primary)
+                                            .cornerRadius(8)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    } else {
+                        // OPCIÓN MAÑANA CON RANGO DE HORAS
+                        Toggle(isOn: $takeInMorning) {
+                            Label("1 en la Mañana", systemImage: "sunrise.fill")
+                                .foregroundStyle(.orange)
+                                .bold()
+                        }
+                        
+                        if takeInMorning {
+                            HStack {
+                                DatePicker("De", selection: $morningStart, displayedComponents: .hourAndMinute)
+                                DatePicker("a", selection: $morningEnd, displayedComponents: .hourAndMinute)
+                            }
+                            .font(.subheadline)
+                        }
+                        
+                        // OPCIÓN NOCHE CON RANGO DE HORAS
+                        Toggle(isOn: $takeInNight) {
+                            Label("1 en la Noche", systemImage: "moon.stars.fill")
+                                .foregroundStyle(.indigo)
+                                .bold()
+                        }
+                        
+                        if takeInNight {
+                            HStack {
+                                DatePicker("De", selection: $nightStart, displayedComponents: .hourAndMinute)
+                                DatePicker("a", selection: $nightEnd, displayedComponents: .hourAndMinute)
+                            }
+                            .font(.subheadline)
+                        }
                     }
                     
                     HStack {
@@ -385,15 +447,41 @@ struct MedicationFormView: View {
                     Button("Guardar") {
                         guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
                               !dose.trimmingCharacters(in: .whitespaces).isEmpty else {
+                            validationMessage = "El nombre y la dosis del medicamento son obligatorios."
                             showValidationError = true
                             return
                         }
+                        
+                        if scheduleType == .timeOfDay && !takeInMorning && !takeInNight {
+                            validationMessage = "Selecciona al menos un momento del día (Mañana o Noche)."
+                            showValidationError = true
+                            return
+                        }
+                        
+                        let freqText: String
+                        if scheduleType == .timeOfDay {
+                            if takeInMorning && takeInNight {
+                                freqText = "Mañana (\(formattedMorningRange)) y Noche (\(formattedNightRange))"
+                            } else if takeInMorning {
+                                freqText = "Mañana (\(formattedMorningRange))"
+                            } else {
+                                freqText = "Noche (\(formattedNightRange))"
+                            }
+                        } else {
+                            freqText = "Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")"
+                        }
+                        
                         let med = Medication(
                             id: existingMed?.id,
                             name: name,
                             dose: dose,
-                            frequency: "Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")",
+                            frequency: freqText,
+                            scheduleType: scheduleType,
                             intervalHours: intervalHours,
+                            takeInMorning: takeInMorning,
+                            morningTimeRange: formattedMorningRange,
+                            takeInNight: takeInNight,
+                            nightTimeRange: formattedNightRange,
                             category: category,
                             startDate: startDate,
                             endDate: endDate,
@@ -409,7 +497,10 @@ struct MedicationFormView: View {
                 if let med = existingMed {
                     name = med.name
                     dose = med.dose
+                    scheduleType = med.scheduleType
                     intervalHours = med.intervalHours
+                    takeInMorning = med.takeInMorning
+                    takeInNight = med.takeInNight
                     category = med.category
                     startDate = med.startDate
                     endDate = med.endDate
@@ -417,10 +508,10 @@ struct MedicationFormView: View {
                     isReminderActive = (med.status == .active)
                 }
             }
-            .alert("Campos incompletos", isPresented: $showValidationError) {
+            .alert("Datos incompletos", isPresented: $showValidationError) {
                 Button("OK", role: .cancel) { }
             } message: {
-                Text("El nombre y la dosis del medicamento son obligatorios.")
+                Text(validationMessage)
             }
         }
     }
