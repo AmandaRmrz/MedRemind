@@ -12,6 +12,7 @@ import FirebaseFirestore
 class MedicationViewModel: ObservableObject {
     @Published var medications: [Medication] = []
     @Published var doseLogs: [DoseLog] = []
+    @Published var customCategories: [CustomCategory] = []
     @Published var isLoading = false
     @Published var alertMessage = ""
     @Published var showAlert = false
@@ -19,6 +20,18 @@ class MedicationViewModel: ObservableObject {
     private let db = Firestore.firestore()
     private var medsListener: ListenerRegistration?
     private var logsListener: ListenerRegistration?
+    private var categoriesListener: ListenerRegistration?
+    
+    // Lista combinada: categorías por defecto + categorías creadas por el usuario
+    var allAvailableCategories: [String] {
+        let defaults = DefaultCategory.allCases.map { $0.rawValue }
+        let customs = customCategories.map { $0.name }
+        var combined = defaults
+        for cat in customs where !combined.contains(where: { $0.caseInsensitiveCompare(cat) == .orderedSame }) {
+            combined.append(cat)
+        }
+        return combined
+    }
     
     var todayMedications: [Medication] {
         let calendar = Calendar.current
@@ -72,10 +85,6 @@ class MedicationViewModel: ObservableObject {
             .addSnapshotListener { [weak self] snapshot, error in
                 DispatchQueue.main.async {
                     self?.isLoading = false
-                    if let error = error {
-                        print("Error escuchando medicamentos: \(error.localizedDescription)")
-                        return
-                    }
                     guard let documents = snapshot?.documents else { return }
                     self?.medications = documents.compactMap { try? $0.data(as: Medication.self) }
                 }
@@ -85,13 +94,19 @@ class MedicationViewModel: ObservableObject {
             .whereField("userId", isEqualTo: userId)
             .addSnapshotListener { [weak self] snapshot, error in
                 DispatchQueue.main.async {
-                    if let error = error {
-                        print("Error escuchando historial: \(error.localizedDescription)")
-                        return
-                    }
                     guard let documents = snapshot?.documents else { return }
                     let logs = documents.compactMap { try? $0.data(as: DoseLog.self) }
                     self?.doseLogs = logs.sorted { $0.takenAt > $1.takenAt }
+                }
+            }
+        
+        categoriesListener = db.collection("categories")
+            .whereField("userId", isEqualTo: userId)
+            .addSnapshotListener { [weak self] snapshot, error in
+                DispatchQueue.main.async {
+                    guard let documents = snapshot?.documents else { return }
+                    let cats = documents.compactMap { try? $0.data(as: CustomCategory.self) }
+                    self?.customCategories = cats.sorted { $0.name < $1.name }
                 }
             }
     }
@@ -99,7 +114,42 @@ class MedicationViewModel: ObservableObject {
     func stopListening() {
         medsListener?.remove()
         logsListener?.remove()
+        categoriesListener?.remove()
     }
+    
+    // MARK: - Gestión de Categorías Personalizadas
+    
+    func addCustomCategory(name: String, userId: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        
+        // Evitar duplicados (ignorando mayúsculas/minúsculas)
+        if allAvailableCategories.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            alertMessage = "La categoría '\(trimmed)' ya existe."
+            showAlert = true
+            return
+        }
+        
+        let newCat = CustomCategory(name: trimmed, userId: userId)
+        do {
+            _ = try db.collection("categories").addDocument(from: newCat)
+        } catch {
+            alertMessage = "Error al crear categoría: \(error.localizedDescription)"
+            showAlert = true
+        }
+    }
+    
+    func deleteCustomCategory(_ category: CustomCategory) {
+        guard let id = category.id else { return }
+        db.collection("categories").document(id).delete { [weak self] error in
+            if let error = error {
+                self?.alertMessage = "Error al eliminar categoría: \(error.localizedDescription)"
+                self?.showAlert = true
+            }
+        }
+    }
+    
+    // MARK: - Gestión de Medicamentos y Dosis
     
     func saveMedication(_ medication: Medication) {
         do {

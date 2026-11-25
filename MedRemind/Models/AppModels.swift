@@ -19,7 +19,7 @@ enum MedicationStatus: String, Codable, CaseIterable {
     case finished = "Finalizado"
 }
 
-enum MedicationCategory: String, Codable, CaseIterable {
+enum DefaultCategory: String, Codable, CaseIterable {
     case general = "General"
     case pressure = "Presión"
     case pain = "Dolor / Inflamación"
@@ -31,6 +31,12 @@ enum MedicationCategory: String, Codable, CaseIterable {
 enum DoseStatus: String, Codable, CaseIterable {
     case taken = "Tomada"
     case skipped = "Omitida"
+}
+
+struct CustomCategory: Identifiable, Codable, Hashable {
+    @DocumentID var id: String?
+    var name: String
+    var userId: String
 }
 
 struct AppUser: Identifiable, Codable {
@@ -46,7 +52,7 @@ struct Medication: Identifiable, Codable {
     var dose: String
     var frequency: String
     var intervalHours: Int = 8
-    var category: MedicationCategory = .general
+    var category: String = "General"
     var startDate: Date
     var endDate: Date
     var userId: String
@@ -62,7 +68,7 @@ struct DoseLog: Identifiable, Codable {
     @DocumentID var id: String?
     var medicationId: String
     var medicationName: String
-    var category: MedicationCategory = .general
+    var category: String = "General"
     var userId: String
     var takenAt: Date
     var status: DoseStatus
