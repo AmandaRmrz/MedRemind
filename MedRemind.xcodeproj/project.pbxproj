@@ -51,6 +51,9 @@
 		654982D630B6692A00951D4B /* MedRemind */ = {
 			isa = PBXGroup;
 			children = (
+				654982E730B66A0200951D4B /* Views */,
+				654982E630B669F000951D4B /* ViewModels */,
+				654982E530B669DC00951D4B /* Models */,
 				654982D730B6692A00951D4B /* MedRemindApp.swift */,
 				654982D930B6692A00951D4B /* ContentView.swift */,
 				654982DB30B6692E00951D4B /* Assets.xcassets */,
@@ -65,6 +68,27 @@
 				654982DE30B6692E00951D4B /* Preview Assets.xcassets */,
 			);
 			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		654982E530B669DC00951D4B /* Models */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		654982E630B669F000951D4B /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		654982E730B66A0200951D4B /* Views */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Views;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
