@@ -12,36 +12,102 @@ struct MedicationListView: View {
     @ObservedObject var medVM: MedicationViewModel
     @State private var showingAddForm = false
     @State private var selectedMed: Medication?
+    @State private var selectedCategoryFilter: String = "Todas"
+    @State private var medToDelete: Medication?
+    @State private var showDeleteConfirmation = false
+    
+    var categoryOptions: [String] {
+        ["Todas"] + MedicationCategory.allCases.map { $0.rawValue }
+    }
+    
+    var filteredMedications: [Medication] {
+        if selectedCategoryFilter == "Todas" {
+            return medVM.medications
+        }
+        return medVM.medications.filter { $0.category.rawValue == selectedCategoryFilter }
+    }
     
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(medVM.medications) { med in
-                    Button {
-                        selectedMed = med
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(med.name)
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                Text("\(med.dose) • \(med.frequency)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(categoryOptions, id: \.self) { category in
+                            Button {
+                                selectedCategoryFilter = category
+                            } label: {
+                                Text(category)
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(selectedCategoryFilter == category ? Color.blue : Color(.systemGray5))
+                                    .foregroundColor(selectedCategoryFilter == category ? .white : .primary)
+                                    .cornerRadius(16)
                             }
-                            Spacer()
-                            Text(med.status.rawValue)
-                                .font(.caption.bold())
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(statusColor(med.status).opacity(0.15))
-                                .foregroundStyle(statusColor(med.status))
-                                .cornerRadius(8)
                         }
                     }
+                    .padding(.horizontal)
+                    .padding(.vertical, 10)
                 }
-                .onDelete { indexSet in
-                    indexSet.map { medVM.medications[$0] }.forEach(medVM.deleteMedication)
+                
+                if filteredMedications.isEmpty {
+                    ContentUnavailableView(
+                        "Sin tratamientos",
+                        systemImage: "pills",
+                        description: Text("No hay medicamentos registrados en esta categoría.")
+                    )
+                } else {
+                    List {
+                        ForEach(filteredMedications) { med in
+                            HStack {
+                                Button {
+                                    selectedMed = med
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack {
+                                            Text(med.name)
+                                                .font(.headline)
+                                                .foregroundStyle(.primary)
+                                            Text(med.category.rawValue)
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.blue.opacity(0.15))
+                                                .foregroundStyle(.blue)
+                                                .cornerRadius(6)
+                                        }
+                                        Text("\(med.dose) • Cada \(med.intervalHours) \(med.intervalHours == 1 ? "hr" : "hrs") (\(med.dailyMaxDoses)/día)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                
+                                Spacer()
+                                
+                                Text(med.status.rawValue)
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(statusColor(med.status).opacity(0.15))
+                                    .foregroundStyle(statusColor(med.status))
+                                    .cornerRadius(8)
+                                
+                                Button(role: .destructive) {
+                                    medToDelete = med
+                                    showDeleteConfirmation = true
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .foregroundStyle(.red)
+                                        .padding(.leading, 8)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .onDelete { indexSet in
+                            indexSet.map { filteredMedications[$0] }.forEach(medVM.deleteMedication)
+                        }
+                    }
                 }
             }
             .navigationTitle("Tratamientos")
@@ -57,6 +123,16 @@ struct MedicationListView: View {
             }
             .sheet(item: $selectedMed) { med in
                 MedicationFormView(userId: userId, medVM: medVM, existingMed: med)
+            }
+            .alert("Eliminar medicamento", isPresented: $showDeleteConfirmation) {
+                Button("Cancelar", role: .cancel) { }
+                Button("Eliminar", role: .destructive) {
+                    if let med = medToDelete {
+                        medVM.deleteMedication(med)
+                    }
+                }
+            } message: {
+                Text("¿Seguro que deseas eliminar \(medToDelete?.name ?? "este medicamento")?")
             }
         }
     }
@@ -78,20 +154,73 @@ struct MedicationFormView: View {
     
     @State private var name = ""
     @State private var dose = ""
-    @State private var frequency = ""
+    @State private var intervalHours = 8
+    @State private var category: MedicationCategory = .general
     @State private var startDate = Date()
     @State private var endDate = Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
     @State private var status: MedicationStatus = .active
     @State private var isReminderActive = true
     @State private var showValidationError = false
     
+    let quickIntervals = [3, 4, 6, 8, 12, 24]
+    
+    var calculatedDailyDoses: Int {
+        max(1, 24 / max(1, intervalHours))
+    }
+    
     var body: some View {
         NavigationStack {
             Form {
                 Section("Datos del Medicamento") {
-                    TextField("Nombre (ej. Amoxicilina)", text: $name)
-                    TextField("Dosis (ej. 500 mg)", text: $dose)
-                    TextField("Frecuencia (ej. Cada 8 horas)", text: $frequency)
+                    TextField("Nombre (ej. Losartán, Amoxicilina)", text: $name)
+                    TextField("Dosis (ej. 50 mg, 1 tableta)", text: $dose)
+                    
+                    Picker("Categoría", selection: $category) {
+                        ForEach(MedicationCategory.allCases, id: \.self) { cat in
+                            Text(cat.rawValue).tag(cat)
+                        }
+                    }
+                }
+                
+                Section("Frecuencia y Dosis Diaria") {
+                    Stepper(value: $intervalHours, in: 1...24) {
+                        HStack {
+                            Text("Intervalo:")
+                            Spacer()
+                            Text("Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")")
+                                .bold()
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                    
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(quickIntervals, id: \.self) { hrs in
+                                Button {
+                                    intervalHours = hrs
+                                } label: {
+                                    Text("\(hrs)h")
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(intervalHours == hrs ? Color.blue : Color(.systemGray5))
+                                        .foregroundColor(intervalHours == hrs ? .white : .primary)
+                                        .cornerRadius(8)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    
+                    HStack {
+                        Text("Dosis máximas al día:")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(calculatedDailyDoses) \(calculatedDailyDoses == 1 ? "toma" : "tomas") / día")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.green)
+                    }
                 }
                 
                 Section("Duración del Tratamiento") {
@@ -128,7 +257,9 @@ struct MedicationFormView: View {
                             id: existingMed?.id,
                             name: name,
                             dose: dose,
-                            frequency: frequency.isEmpty ? "Diario" : frequency,
+                            frequency: "Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")",
+                            intervalHours: intervalHours,
+                            category: category,
                             startDate: startDate,
                             endDate: endDate,
                             userId: userId,
@@ -143,7 +274,8 @@ struct MedicationFormView: View {
                 if let med = existingMed {
                     name = med.name
                     dose = med.dose
-                    frequency = med.frequency
+                    intervalHours = med.intervalHours
+                    category = med.category
                     startDate = med.startDate
                     endDate = med.endDate
                     status = med.status
