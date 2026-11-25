@@ -14,6 +14,7 @@ struct MedicationListView: View {
     @State private var showingCategoryManager = false
     @State private var selectedMed: Medication?
     @State private var selectedCategoryFilter: String = "Todas"
+    @State private var selectedStatusFilter: String = "Todos"
     @State private var medToDelete: Medication?
     @State private var showDeleteConfirmation = false
     
@@ -21,41 +22,83 @@ struct MedicationListView: View {
         ["Todas"] + medVM.allAvailableCategories
     }
     
+    var statusOptions: [String] {
+        ["Todos"] + MedicationStatus.allCases.map { $0.rawValue }
+    }
+    
     var filteredMedications: [Medication] {
-        if selectedCategoryFilter == "Todas" {
-            return medVM.medications
+        medVM.medications.filter { med in
+            let matchesCategory = (selectedCategoryFilter == "Todas") || (med.category == selectedCategoryFilter)
+            let matchesStatus = (selectedStatusFilter == "Todos") || (med.status.rawValue == selectedStatusFilter)
+            return matchesCategory && matchesStatus
         }
-        return medVM.medications.filter { $0.category == selectedCategoryFilter }
     }
     
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+            VStack(spacing: 10) {
+                // Barra de filtros tipo lista desplegable (igual que en Historial)
+                HStack {
+                    Menu {
                         ForEach(categoryOptions, id: \.self) { category in
                             Button {
                                 selectedCategoryFilter = category
                             } label: {
-                                Text(category)
-                                    .font(.caption.bold())
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(selectedCategoryFilter == category ? Color.blue : Color(.systemGray5))
-                                    .foregroundColor(selectedCategoryFilter == category ? .white : .primary)
-                                    .cornerRadius(16)
+                                HStack {
+                                    Text(category)
+                                    if selectedCategoryFilter == category {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
                             }
                         }
+                    } label: {
+                        Label(
+                            selectedCategoryFilter == "Todas" ? "Categoría" : selectedCategoryFilter,
+                            systemImage: "line.3.horizontal.decrease.circle"
+                        )
+                        .font(.subheadline)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color(.systemGray6))
+                        .cornerRadius(8)
                     }
-                    .padding(.horizontal)
-                    .padding(.vertical, 10)
+                    
+                    Spacer()
+                    
+                    Menu {
+                        ForEach(statusOptions, id: \.self) { status in
+                            Button {
+                                selectedStatusFilter = status
+                            } label: {
+                                HStack {
+                                    Text(status)
+                                    if selectedStatusFilter == status {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(
+                            selectedStatusFilter == "Todos" ? "Estado" : selectedStatusFilter,
+                            systemImage: "slider.horizontal.3"
+                        )
+                        .font(.subheadline)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color(.systemGray6))
+                        .cornerRadius(8)
+                    }
                 }
+                .padding(.horizontal)
+                .padding(.top, 4)
                 
                 if filteredMedications.isEmpty {
                     ContentUnavailableView(
                         "Sin tratamientos",
                         systemImage: "pills",
-                        description: Text("No hay medicamentos registrados en esta categoría.")
+                        description: Text("No hay medicamentos registrados con los filtros seleccionados.")
                     )
                 } else {
                     List {
