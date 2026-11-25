@@ -8,6 +8,9 @@
 import Foundation
 import FirebaseFirestore
 
+import Foundation
+import FirebaseFirestore
+
 @MainActor
 class MedicationViewModel: ObservableObject {
     @Published var medications: [Medication] = []
@@ -22,7 +25,6 @@ class MedicationViewModel: ObservableObject {
     private var logsListener: ListenerRegistration?
     private var categoriesListener: ListenerRegistration?
     
-    //Lista combinada: categorias predeterminadas + categorias creadas por el usuario
     var allAvailableCategories: [String] {
         let defaults = DefaultCategory.allCases.map { $0.rawValue }
         let customs = customCategories.map { $0.name }
@@ -33,7 +35,6 @@ class MedicationViewModel: ObservableObject {
         return combined
     }
     
-    //Medicamentos activos dentro de su rango de fechas para hoy
     var todayMedications: [Medication] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -45,7 +46,6 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
-    //Todas las dosis gestionadas hoy (tanto Tomadas como Omitidas)
     var todayHandledLogs: [DoseLog] {
         let calendar = Calendar.current
         return doseLogs
@@ -53,26 +53,31 @@ class MedicationViewModel: ObservableObject {
             .sorted { $0.takenAt > $1.takenAt }
     }
     
-    //Medicamentos que aun tienen dosis pendientes en el dia de hoy
+    //Filtra las pendientes considerando tanto dosis ya gestionadas como ventanas horarias ya vencidas hoy
     var pendingTodayMedications: [Medication] {
-        todayMedications.filter { med in
-            handledCountToday(for: med) < med.dailyMaxDoses
+        let now = Date()
+        return todayMedications.filter { med in
+            let handled = handledCountToday(for: med)
+            if med.scheduleType == .timeOfDay {
+                let validSlots = med.activeTimeOfDaySlotsRemaining(at: now)
+                // Si ya se gestionaron todas o ya pasó la hora límite de las ventanas de hoy, desaparece de pendientes
+                let totalAllowedNow = min(med.dailyMaxDoses, validSlots + handled)
+                return handled < totalAllowedNow
+            }
+            return handled < med.dailyMaxDoses
         }
     }
     
-    //Cantidad total de dosis ya gestionadas hoy (tomadas + omitidas)
     func handledCountToday(for medication: Medication) -> Int {
         guard let medId = medication.id else { return 0 }
         return todayHandledLogs.filter { $0.medicationId == medId }.count
     }
     
-    //Cantidad especifica de dosis tomadas hoy
     func takenCountToday(for medication: Medication) -> Int {
         guard let medId = medication.id else { return 0 }
         return todayHandledLogs.filter { $0.medicationId == medId && $0.status == .taken }.count
     }
     
-    // Última hora en que se gestionó este medicamento hoy
     func lastHandledDateToday(for medication: Medication) -> Date? {
         guard let medId = medication.id else { return nil }
         return todayHandledLogs
@@ -80,19 +85,25 @@ class MedicationViewModel: ObservableObject {
             .max(by: { $0.takenAt < $1.takenAt })?.takenAt
     }
     
-    //Texto informativo de cuando toca la siguiente toma segun el tipo de horario
     func scheduleHintText(for medication: Medication) -> String {
         let handledCount = handledCountToday(for: medication)
         
         if medication.scheduleType == .timeOfDay {
+            let calendar = Calendar.current
+            let now = Date()
+            let currentMins = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+            let morningLimit = medication.morningEndHour * 60 + medication.morningEndMinute
+            
             if medication.takeInMorning && medication.takeInNight {
-                if handledCount == 0 {
+                if currentMins > morningLimit {
+                    return "Toma pendiente: Noche (\(medication.nightTimeRange))"
+                } else if handledCount == 0 {
                     return "1ª toma: Mañana (\(medication.morningTimeRange))"
                 } else {
                     return "2ª toma: Noche (\(medication.nightTimeRange))"
                 }
             } else if medication.takeInMorning {
-                return "Tomar en la Mañana: \(medication.morningTimeRange)"
+                return "Tomar antes de las \(medication.morningTimeRange.components(separatedBy: " - ").last ?? "10:00 AM")"
             } else if medication.takeInNight {
                 return "Tomar en la Noche: \(medication.nightTimeRange)"
             }

@@ -200,7 +200,7 @@ struct MedicationListView: View {
     }
 }
 
-// MARK: - Vista para Crear y Eliminar Categorías Personalizadas
+//Vista para Crear y Eliminar Categorías Personalizadas
 struct CategoryManagerView: View {
     @Environment(\.dismiss) var dismiss
     let userId: String
@@ -279,7 +279,7 @@ struct CategoryManagerView: View {
     }
 }
 
-// MARK: - Formulario de Medicamento
+//Formulario de Medicamento
 struct MedicationFormView: View {
     @Environment(\.dismiss) var dismiss
     let userId: String
@@ -291,12 +291,10 @@ struct MedicationFormView: View {
     @State private var scheduleType: ScheduleType = .interval
     @State private var intervalHours = 8
     
-    // Controles para Mañana y su rango de horas
     @State private var takeInMorning = true
     @State private var morningStart = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var morningEnd = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: Date()) ?? Date()
     
-    // Controles para Noche y su rango de horas
     @State private var takeInNight = false
     @State private var nightStart = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var nightEnd = Calendar.current.date(bySettingHour: 22, minute: 0, second: 0, of: Date()) ?? Date()
@@ -379,7 +377,6 @@ struct MedicationFormView: View {
                             .padding(.vertical, 2)
                         }
                     } else {
-                        // OPCIÓN MAÑANA CON RANGO DE HORAS
                         Toggle(isOn: $takeInMorning) {
                             Label("1 en la Mañana", systemImage: "sunrise.fill")
                                 .foregroundStyle(.orange)
@@ -394,7 +391,6 @@ struct MedicationFormView: View {
                             .font(.subheadline)
                         }
                         
-                        // OPCIÓN NOCHE CON RANGO DE HORAS
                         Toggle(isOn: $takeInNight) {
                             Label("1 en la Noche", systemImage: "moon.stars.fill")
                                 .foregroundStyle(.indigo)
@@ -458,6 +454,12 @@ struct MedicationFormView: View {
                             return
                         }
                         
+                        let calendar = Calendar.current
+                        let mEndH = calendar.component(.hour, from: morningEnd)
+                        let mEndM = calendar.component(.minute, from: morningEnd)
+                        let nEndH = calendar.component(.hour, from: nightEnd)
+                        let nEndM = calendar.component(.minute, from: nightEnd)
+                        
                         let freqText: String
                         if scheduleType == .timeOfDay {
                             if takeInMorning && takeInNight {
@@ -480,8 +482,12 @@ struct MedicationFormView: View {
                             intervalHours: intervalHours,
                             takeInMorning: takeInMorning,
                             morningTimeRange: formattedMorningRange,
+                            morningEndHour: mEndH,
+                            morningEndMinute: mEndM,
                             takeInNight: takeInNight,
                             nightTimeRange: formattedNightRange,
+                            nightEndHour: nEndH,
+                            nightEndMinute: nEndM,
                             category: category,
                             startDate: startDate,
                             endDate: endDate,
@@ -500,7 +506,13 @@ struct MedicationFormView: View {
                     scheduleType = med.scheduleType
                     intervalHours = med.intervalHours
                     takeInMorning = med.takeInMorning
+                    if let restoredMorningEnd = Calendar.current.date(bySettingHour: med.morningEndHour, minute: med.morningEndMinute, second: 0, of: Date()) {
+                        morningEnd = restoredMorningEnd
+                    }
                     takeInNight = med.takeInNight
+                    if let restoredNightEnd = Calendar.current.date(bySettingHour: med.nightEndHour, minute: med.nightEndMinute, second: 0, of: Date()) {
+                        nightEnd = restoredNightEnd
+                    }
                     category = med.category
                     startDate = med.startDate
                     endDate = med.endDate

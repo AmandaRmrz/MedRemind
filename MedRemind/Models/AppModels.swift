@@ -58,10 +58,17 @@ struct Medication: Identifiable, Codable {
     var frequency: String
     var scheduleType: ScheduleType = .interval
     var intervalHours: Int = 8
+    
     var takeInMorning: Bool = false
     var morningTimeRange: String = "07:00 AM - 10:00 AM"
+    var morningEndHour: Int = 10
+    var morningEndMinute: Int = 0
+    
     var takeInNight: Bool = false
     var nightTimeRange: String = "07:00 PM - 10:00 PM"
+    var nightEndHour: Int = 22
+    var nightEndMinute: Int = 0
+    
     var category: String = "General"
     var startDate: Date
     var endDate: Date
@@ -75,6 +82,29 @@ struct Medication: Identifiable, Codable {
         }
         guard intervalHours > 0 else { return 1 }
         return max(1, 24 / intervalHours)
+    }
+    
+    // Calcula cuántas tomas de "Momento del día" siguen vigentes según la hora actual
+    func activeTimeOfDaySlotsRemaining(at now: Date = Date()) -> Int {
+        let calendar = Calendar.current
+        let currentHour = calendar.component(.hour, from: now)
+        let currentMinute = calendar.component(.minute, from: now)
+        let currentTotalMinutes = currentHour * 60 + currentMinute
+        
+        var validSlots = 0
+        if takeInMorning {
+            let morningLimit = morningEndHour * 60 + morningEndMinute
+            if currentTotalMinutes <= morningLimit {
+                validSlots += 1
+            }
+        }
+        if takeInNight {
+            let nightLimit = nightEndHour * 60 + nightEndMinute
+            if currentTotalMinutes <= nightLimit {
+                validSlots += 1
+            }
+        }
+        return validSlots
     }
     
     var scheduleSummary: String {
