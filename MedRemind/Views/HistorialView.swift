@@ -18,13 +18,13 @@ struct HistoryView: View {
     
     let statusFilters = ["Todos", "Tomada", "Omitida"]
     var categoryFilters: [String] {
-        ["Todas"] + MedicationCategory.allCases.map { $0.rawValue }
+        ["Todas"] + medVM.allAvailableCategories
     }
     
     var filteredLogs: [DoseLog] {
         medVM.doseLogs.filter { log in
             let matchesStatus = (selectedStatusFilter == "Todos") || (log.status.rawValue == selectedStatusFilter)
-            let matchesCategory = (selectedCategoryFilter == "Todas") || (log.category.rawValue == selectedCategoryFilter)
+            let matchesCategory = (selectedCategoryFilter == "Todas") || (log.category == selectedCategoryFilter)
             let matchesDate = !filterByDate || Calendar.current.isDate(log.takenAt, inSameDayAs: selectedDate)
             
             return matchesStatus && matchesCategory && matchesDate
@@ -88,7 +88,7 @@ struct HistoryView: View {
                                 HStack {
                                     Text(log.medicationName)
                                         .font(.headline)
-                                    Text(log.category.rawValue)
+                                    Text(log.category)
                                         .font(.caption2.bold())
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)

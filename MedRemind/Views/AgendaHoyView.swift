@@ -47,7 +47,7 @@ struct TodayScheduleView: View {
                                                 HStack {
                                                     Text(med.name)
                                                         .font(.headline)
-                                                    Text(med.category.rawValue)
+                                                    Text(med.category)
                                                         .font(.caption2.bold())
                                                         .padding(.horizontal, 6)
                                                         .padding(.vertical, 2)
@@ -137,7 +137,7 @@ struct TodayScheduleView: View {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(log.medicationName)
                                                 .font(.headline)
-                                            Text(log.category.rawValue)
+                                            Text(log.category)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
