@@ -8,17 +8,20 @@
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject private var authVM = AuthViewModel()
+    @StateObject private var medVM = MedicationViewModel()
+    
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        VStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.largeTitle)
+                .foregroundStyle(.green)
+            Text("ViewModels cargados correctamente")
+                .font(.headline)
+            Text("Sesión actual: \(authVM.userSession?.email ?? "Ninguna")")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding()
     }
-}
-
-#Preview {
-    ContentView()
 }
