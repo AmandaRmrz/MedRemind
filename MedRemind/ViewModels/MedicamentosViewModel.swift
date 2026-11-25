@@ -22,6 +22,7 @@ class MedicationViewModel: ObservableObject {
     private var logsListener: ListenerRegistration?
     private var categoriesListener: ListenerRegistration?
     
+    //Lista combinada: categorias predeterminadas + categorias creadas por el usuario
     var allAvailableCategories: [String] {
         let defaults = DefaultCategory.allCases.map { $0.rawValue }
         let customs = customCategories.map { $0.name }
@@ -32,6 +33,7 @@ class MedicationViewModel: ObservableObject {
         return combined
     }
     
+    //Medicamentos activos dentro de su rango de fechas para hoy
     var todayMedications: [Medication] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -43,37 +45,48 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
-    var todayTakenLogs: [DoseLog] {
+    //Todas las dosis gestionadas hoy (tanto Tomadas como Omitidas)
+    var todayHandledLogs: [DoseLog] {
         let calendar = Calendar.current
         return doseLogs
-            .filter { calendar.isDateInToday($0.takenAt) && $0.status == .taken }
+            .filter { calendar.isDateInToday($0.takenAt) }
             .sorted { $0.takenAt > $1.takenAt }
     }
     
+    //Medicamentos que aun tienen dosis pendientes en el dia de hoy
     var pendingTodayMedications: [Medication] {
         todayMedications.filter { med in
-            takenCountToday(for: med) < med.dailyMaxDoses
+            handledCountToday(for: med) < med.dailyMaxDoses
         }
     }
     
-    func takenCountToday(for medication: Medication) -> Int {
+    //Cantidad total de dosis ya gestionadas hoy (tomadas + omitidas)
+    func handledCountToday(for medication: Medication) -> Int {
         guard let medId = medication.id else { return 0 }
-        return todayTakenLogs.filter { $0.medicationId == medId }.count
+        return todayHandledLogs.filter { $0.medicationId == medId }.count
     }
     
-    func lastTakenDateToday(for medication: Medication) -> Date? {
+    //Cantidad especifica de dosis tomadas hoy
+    func takenCountToday(for medication: Medication) -> Int {
+        guard let medId = medication.id else { return 0 }
+        return todayHandledLogs.filter { $0.medicationId == medId && $0.status == .taken }.count
+    }
+    
+    // Última hora en que se gestionó este medicamento hoy
+    func lastHandledDateToday(for medication: Medication) -> Date? {
         guard let medId = medication.id else { return nil }
-        return todayTakenLogs
+        return todayHandledLogs
             .filter { $0.medicationId == medId }
             .max(by: { $0.takenAt < $1.takenAt })?.takenAt
     }
     
+    //Texto informativo de cuando toca la siguiente toma segun el tipo de horario
     func scheduleHintText(for medication: Medication) -> String {
-        let takenCount = takenCountToday(for: medication)
+        let handledCount = handledCountToday(for: medication)
         
         if medication.scheduleType == .timeOfDay {
             if medication.takeInMorning && medication.takeInNight {
-                if takenCount == 0 {
+                if handledCount == 0 {
                     return "1ª toma: Mañana (\(medication.morningTimeRange))"
                 } else {
                     return "2ª toma: Noche (\(medication.nightTimeRange))"
@@ -85,7 +98,7 @@ class MedicationViewModel: ObservableObject {
             }
         }
         
-        if let lastDate = lastTakenDateToday(for: medication),
+        if let lastDate = lastHandledDateToday(for: medication),
            let nextTime = Calendar.current.date(byAdding: .hour, value: medication.intervalHours, to: lastDate) {
             return "Próxima toma: \(nextTime.formatted(date: .omitted, time: .shortened))"
         } else {
@@ -102,6 +115,10 @@ class MedicationViewModel: ObservableObject {
             .addSnapshotListener { [weak self] snapshot, error in
                 DispatchQueue.main.async {
                     self?.isLoading = false
+                    if let error = error {
+                        print("Error escuchando medicamentos: \(error.localizedDescription)")
+                        return
+                    }
                     guard let documents = snapshot?.documents else { return }
                     self?.medications = documents.compactMap { try? $0.data(as: Medication.self) }
                 }
@@ -111,6 +128,10 @@ class MedicationViewModel: ObservableObject {
             .whereField("userId", isEqualTo: userId)
             .addSnapshotListener { [weak self] snapshot, error in
                 DispatchQueue.main.async {
+                    if let error = error {
+                        print("Error escuchando historial: \(error.localizedDescription)")
+                        return
+                    }
                     guard let documents = snapshot?.documents else { return }
                     let logs = documents.compactMap { try? $0.data(as: DoseLog.self) }
                     self?.doseLogs = logs.sorted { $0.takenAt > $1.takenAt }
@@ -121,6 +142,10 @@ class MedicationViewModel: ObservableObject {
             .whereField("userId", isEqualTo: userId)
             .addSnapshotListener { [weak self] snapshot, error in
                 DispatchQueue.main.async {
+                    if let error = error {
+                        print("Error escuchando categorías: \(error.localizedDescription)")
+                        return
+                    }
                     guard let documents = snapshot?.documents else { return }
                     let cats = documents.compactMap { try? $0.data(as: CustomCategory.self) }
                     self?.customCategories = cats.sorted { $0.name < $1.name }
@@ -133,6 +158,8 @@ class MedicationViewModel: ObservableObject {
         logsListener?.remove()
         categoriesListener?.remove()
     }
+    
+    // MARK: - Gestión de Categorías Personalizadas
     
     func addCustomCategory(name: String, userId: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -163,6 +190,8 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
+    //Gestion de Medicamentos
+    
     func saveMedication(_ medication: Medication) {
         do {
             if let id = medication.id {
@@ -186,12 +215,14 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
+    //Registro y Anulacion de Dosis
+    
     func logDose(medication: Medication, status: DoseStatus) {
         guard let medId = medication.id else { return }
         
-        let takenToday = takenCountToday(for: medication)
-        if status == .taken && takenToday >= medication.dailyMaxDoses {
-            alertMessage = "Ya completaste las \(medication.dailyMaxDoses) dosis diarias permitidas de \(medication.name). No puedes exceder la dosis."
+        let handledToday = handledCountToday(for: medication)
+        if handledToday >= medication.dailyMaxDoses {
+            alertMessage = "Ya completaste o gestionaste las \(medication.dailyMaxDoses) dosis diarias permitidas de \(medication.name)."
             showAlert = true
             return
         }
@@ -207,31 +238,31 @@ class MedicationViewModel: ObservableObject {
         
         do {
             _ = try db.collection("doseLogs").addDocument(from: newLog)
+            let nuevasGestionadas = handledToday + 1
             if status == .taken {
-                let nuevasTomadas = takenToday + 1
-                alertMessage = "Dosis registrada (\(nuevasTomadas)/\(medication.dailyMaxDoses) hoy) para \(medication.name)."
+                alertMessage = "Dosis tomada (\(nuevasGestionadas)/\(medication.dailyMaxDoses) hoy) para \(medication.name)."
             } else {
-                alertMessage = "Dosis de \(medication.name) marcada como omitida."
+                alertMessage = "Dosis omitida (\(nuevasGestionadas)/\(medication.dailyMaxDoses) hoy) para \(medication.name)."
             }
             showAlert = true
         } catch {
-            alertMessage = "Error al registrar toma: \(error.localizedDescription)"
+            alertMessage = "Error al registrar: \(error.localizedDescription)"
             showAlert = true
         }
     }
     
     func deleteDoseLog(_ log: DoseLog) {
-            guard let logId = log.id else { return }
-            db.collection("doseLogs").document(logId).delete { [weak self] error in
-                DispatchQueue.main.async {
-                    if let error = error {
-                        self?.alertMessage = "Error al deshacer toma: \(error.localizedDescription)"
-                        self?.showAlert = true
-                    } else {
-                        self?.alertMessage = "Se anuló el registro de \(log.medicationName). La dosis vuelve a estar pendiente."
-                        self?.showAlert = true
-                    }
+        guard let logId = log.id else { return }
+        db.collection("doseLogs").document(logId).delete { [weak self] error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    self?.alertMessage = "Error al deshacer registro: \(error.localizedDescription)"
+                    self?.showAlert = true
+                } else {
+                    self?.alertMessage = "Se anuló el registro de \(log.medicationName). La dosis vuelve a estar pendiente."
+                    self?.showAlert = true
                 }
             }
         }
+    }
 }

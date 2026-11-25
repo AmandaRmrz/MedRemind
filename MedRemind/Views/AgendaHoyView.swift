@@ -23,7 +23,7 @@ struct TodayScheduleView: View {
                 } message: {
                     Text(medVM.alertMessage)
                 }
-                .alert("Deshacer toma", isPresented: $showUndoConfirmation) {
+                .alert("Deshacer registro", isPresented: $showUndoConfirmation) {
                     Button("Cancelar", role: .cancel) { }
                     Button("Sí, deshacer", role: .destructive) {
                         if let log = logToUndo {
@@ -31,7 +31,7 @@ struct TodayScheduleView: View {
                         }
                     }
                 } message: {
-                    Text("¿Marcaste \(logToUndo?.medicationName ?? "esta dosis") por error? Se eliminará el registro y volverá a aparecer como pendiente.")
+                    Text("¿Deseas anular este registro de \(logToUndo?.medicationName ?? "esta dosis")? Volverá a aparecer como pendiente.")
                 }
         }
     }
@@ -41,7 +41,7 @@ struct TodayScheduleView: View {
         if medVM.isLoading {
             ProgressView("Cargando agenda...")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if medVM.pendingTodayMedications.isEmpty && medVM.todayTakenLogs.isEmpty {
+        } else if medVM.pendingTodayMedications.isEmpty && medVM.todayHandledLogs.isEmpty {
             ContentUnavailableView(
                 "Sin tomas para hoy",
                 systemImage: "checkmark.seal",
@@ -49,13 +49,13 @@ struct TodayScheduleView: View {
             )
         } else {
             List {
-                // APARTADO 1: AÚN DEBES TOMAR
+                //APARTADO 1: AUN DEBES TOMAR
                 Section {
                     if medVM.pendingTodayMedications.isEmpty {
                         HStack {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(.green)
-                            Text("¡Completaste todas tus dosis de hoy!")
+                            Text("¡Ya gestionaste todas tus dosis de hoy!")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -71,33 +71,33 @@ struct TodayScheduleView: View {
                         .foregroundStyle(.primary)
                 }
                 
-                // APARTADO 2: YA TOMADAS HOY (CON OPCIÓN DE DESHACER)
+                //APARTADO 2: GESTIONADAS HOY (TOMADAS Y OMITIDAS)
                 Section {
-                    if medVM.todayTakenLogs.isEmpty {
-                        Text("Aún no has tomado ninguna pastilla hoy.")
+                    if medVM.todayHandledLogs.isEmpty {
+                        Text("Aún no has tomado ni omitido ninguna pastilla hoy.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
-                        ForEach(medVM.todayTakenLogs) { log in
-                            TakenLogRow(log: log) {
+                        ForEach(medVM.todayHandledLogs) { log in
+                            HandledLogRow(log: log) {
                                 logToUndo = log
                                 showUndoConfirmation = true
                             }
                         }
                         .onDelete { indexSet in
                             if let firstIndex = indexSet.first {
-                                logToUndo = medVM.todayTakenLogs[firstIndex]
+                                logToUndo = medVM.todayHandledLogs[firstIndex]
                                 showUndoConfirmation = true
                             }
                         }
                     }
                 } header: {
-                    Text("Ya tomadas hoy")
+                    Text("Gestionadas hoy")
                         .font(.headline)
                         .foregroundStyle(.primary)
                 } footer: {
-                    if !medVM.todayTakenLogs.isEmpty {
-                        Text("Si registraste una toma por error, presiona «Deshacer» para devolverla a pendientes.")
+                    if !medVM.todayHandledLogs.isEmpty {
+                        Text("Si marcaste una toma u omisión por error, presiona «Deshacer» para devolverla a pendientes.")
                             .font(.caption2)
                     }
                 }
@@ -106,13 +106,13 @@ struct TodayScheduleView: View {
     }
 }
 
-// MARK: - Subvista para cada medicamento pendiente de hoy
+//Subvista para cada medicamento pendiente de hoy
 struct PendingMedicationRow: View {
     let med: Medication
     @ObservedObject var medVM: MedicationViewModel
     
     var body: some View {
-        let takenCount = medVM.takenCountToday(for: med)
+        let handledCount = medVM.handledCountToday(for: med)
         
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -133,7 +133,7 @@ struct PendingMedicationRow: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("\(takenCount)/\(med.dailyMaxDoses) hoy")
+                Text("\(handledCount)/\(med.dailyMaxDoses) hoy")
                     .font(.caption.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -183,22 +183,28 @@ struct PendingMedicationRow: View {
     }
 }
 
-// MARK: - Subvista para cada dosis ya tomada hoy
-struct TakenLogRow: View {
+//Subvista para cada dosis tomada u omitida hoy
+struct HandledLogRow: View {
     let log: DoseLog
     let onUndo: () -> Void
     
+    var isTaken: Bool {
+        log.status == .taken
+    }
+    
     var body: some View {
         HStack {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            Image(systemName: isTaken ? "checkmark.circle.fill" : "xmark.circle.fill")
+                .foregroundStyle(isTaken ? .green : .orange)
                 .font(.title3)
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(log.medicationName)
                     .font(.headline)
                 HStack(spacing: 6) {
-                    Text(log.category)
+                    Text(log.status.rawValue)
+                        .bold()
+                        .foregroundStyle(isTaken ? .green : .orange)
                     Text("•")
                     Text(log.takenAt.formatted(date: .omitted, time: .shortened))
                         .bold()
