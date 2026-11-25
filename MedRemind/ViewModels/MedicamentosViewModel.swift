@@ -31,6 +31,38 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
+    var todayTakenLogs: [DoseLog] {
+        let calendar = Calendar.current
+        return doseLogs
+            .filter { calendar.isDateInToday($0.takenAt) && $0.status == .taken }
+            .sorted { $0.takenAt > $1.takenAt }
+    }
+    
+    var pendingTodayMedications: [Medication] {
+        todayMedications.filter { med in
+            takenCountToday(for: med) < med.dailyMaxDoses
+        }
+    }
+    
+    func takenCountToday(for medication: Medication) -> Int {
+        guard let medId = medication.id else { return 0 }
+        return todayTakenLogs.filter { $0.medicationId == medId }.count
+    }
+    
+    func lastTakenDateToday(for medication: Medication) -> Date? {
+        guard let medId = medication.id else { return nil }
+        return todayTakenLogs
+            .filter { $0.medicationId == medId }
+            .max(by: { $0.takenAt < $1.takenAt })?.takenAt
+    }
+    
+    func nextDoseTime(for medication: Medication) -> Date? {
+        guard let lastDate = lastTakenDateToday(for: medication) else {
+            return nil
+        }
+        return Calendar.current.date(byAdding: .hour, value: medication.intervalHours, to: lastDate)
+    }
+    
     func startListening(userId: String) {
         stopListening()
         isLoading = true
@@ -38,17 +70,29 @@ class MedicationViewModel: ObservableObject {
         medsListener = db.collection("medications")
             .whereField("userId", isEqualTo: userId)
             .addSnapshotListener { [weak self] snapshot, error in
-                self?.isLoading = false
-                guard let documents = snapshot?.documents else { return }
-                self?.medications = documents.compactMap { try? $0.data(as: Medication.self) }
+                DispatchQueue.main.async {
+                    self?.isLoading = false
+                    if let error = error {
+                        print("Error escuchando medicamentos: \(error.localizedDescription)")
+                        return
+                    }
+                    guard let documents = snapshot?.documents else { return }
+                    self?.medications = documents.compactMap { try? $0.data(as: Medication.self) }
+                }
             }
         
         logsListener = db.collection("doseLogs")
             .whereField("userId", isEqualTo: userId)
-            .order(by: "takenAt", descending: true)
             .addSnapshotListener { [weak self] snapshot, error in
-                guard let documents = snapshot?.documents else { return }
-                self?.doseLogs = documents.compactMap { try? $0.data(as: DoseLog.self) }
+                DispatchQueue.main.async {
+                    if let error = error {
+                        print("Error escuchando historial: \(error.localizedDescription)")
+                        return
+                    }
+                    guard let documents = snapshot?.documents else { return }
+                    let logs = documents.compactMap { try? $0.data(as: DoseLog.self) }
+                    self?.doseLogs = logs.sorted { $0.takenAt > $1.takenAt }
+                }
             }
     }
     
@@ -82,16 +126,31 @@ class MedicationViewModel: ObservableObject {
     
     func logDose(medication: Medication, status: DoseStatus) {
         guard let medId = medication.id else { return }
+        
+        let takenToday = takenCountToday(for: medication)
+        if status == .taken && takenToday >= medication.dailyMaxDoses {
+            alertMessage = "Ya completaste las \(medication.dailyMaxDoses) dosis diarias permitidas de \(medication.name). No puedes exceder la dosis."
+            showAlert = true
+            return
+        }
+        
         let newLog = DoseLog(
             medicationId: medId,
             medicationName: medication.name,
+            category: medication.category,
             userId: medication.userId,
             takenAt: Date(),
             status: status
         )
+        
         do {
             _ = try db.collection("doseLogs").addDocument(from: newLog)
-            alertMessage = "Dosis de \(medication.name) marcada como \(status.rawValue)."
+            if status == .taken {
+                let nuevasTomadas = takenToday + 1
+                alertMessage = "Dosis registrada (\(nuevasTomadas)/\(medication.dailyMaxDoses) hoy) para \(medication.name)."
+            } else {
+                alertMessage = "Dosis de \(medication.name) marcada como omitida."
+            }
             showAlert = true
         } catch {
             alertMessage = "Error al registrar toma: \(error.localizedDescription)"
