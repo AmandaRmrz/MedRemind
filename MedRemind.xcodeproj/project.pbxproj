@@ -17,6 +17,9 @@
 		657B6FB630B6853A0044C039 /* AutenticacionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FB530B6853A0044C039 /* AutenticacionViewModel.swift */; };
 		657B6FB830B685B80044C039 /* MedicamentosViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FB730B685B80044C039 /* MedicamentosViewModel.swift */; };
 		657B6FBA30B68C150044C039 /* InicioSesionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FB930B68C150044C039 /* InicioSesionView.swift */; };
+		657B6FBC30B6908F0044C039 /* AgendaHoyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBB30B6908F0044C039 /* AgendaHoyView.swift */; };
+		657B6FBE30B690BD0044C039 /* TratamientosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBD30B690BD0044C039 /* TratamientosView.swift */; };
+		657B6FC030B6910F0044C039 /* HistorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBF30B6910F0044C039 /* HistorialView.swift */; };
 		65BCA4F930B67A2700074212 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 65BCA4F830B67A2700074212 /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
@@ -30,6 +33,9 @@
 		657B6FB530B6853A0044C039 /* AutenticacionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutenticacionViewModel.swift; sourceTree = "<group>"; };
 		657B6FB730B685B80044C039 /* MedicamentosViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedicamentosViewModel.swift; sourceTree = "<group>"; };
 		657B6FB930B68C150044C039 /* InicioSesionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InicioSesionView.swift; sourceTree = "<group>"; };
+		657B6FBB30B6908F0044C039 /* AgendaHoyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaHoyView.swift; sourceTree = "<group>"; };
+		657B6FBD30B690BD0044C039 /* TratamientosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TratamientosView.swift; sourceTree = "<group>"; };
+		657B6FBF30B6910F0044C039 /* HistorialView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorialView.swift; sourceTree = "<group>"; };
 		65BCA4F830B67A2700074212 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "../../../GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -107,6 +113,9 @@
 			isa = PBXGroup;
 			children = (
 				657B6FB930B68C150044C039 /* InicioSesionView.swift */,
+				657B6FBB30B6908F0044C039 /* AgendaHoyView.swift */,
+				657B6FBD30B690BD0044C039 /* TratamientosView.swift */,
+				657B6FBF30B6910F0044C039 /* HistorialView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -196,12 +205,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				657B6FC030B6910F0044C039 /* HistorialView.swift in Sources */,
+				657B6FBC30B6908F0044C039 /* AgendaHoyView.swift in Sources */,
 				654982DA30B6692A00951D4B /* ContentView.swift in Sources */,
 				657B6FB830B685B80044C039 /* MedicamentosViewModel.swift in Sources */,
 				654982E930B66AFA00951D4B /* AppModels.swift in Sources */,
 				657B6FB630B6853A0044C039 /* AutenticacionViewModel.swift in Sources */,
 				657B6FBA30B68C150044C039 /* InicioSesionView.swift in Sources */,
 				654982D830B6692A00951D4B /* MedRemindApp.swift in Sources */,
+				657B6FBE30B690BD0044C039 /* TratamientosView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
