@@ -11,23 +11,31 @@ struct ContentView: View {
     @StateObject private var authVM = AuthViewModel()
     @StateObject private var medVM = MedicationViewModel()
     
-    private var testUserId: String {
-        authVM.userSession?.uid ?? "usuario_prueba_123"
-    }
-    
     var body: some View {
         Group {
-            //1. Probar Agenda de Hoy:
-            TodayScheduleView(authVM: authVM, medVM: medVM)
-            
-            //2. Probar Lista y Formulario de Tratamientos:
-            //MedicationListView(userId: testUserId, medVM: medVM)
-            
-            //3. Probar Historial:
-            //HistoryView(authVM: authVM, medVM: medVM)
-        }
-        .onAppear {
-            medVM.startListening(userId: testUserId)
+            if let user = authVM.userSession {
+                TabView {
+                    TodayScheduleView(authVM: authVM, medVM: medVM)
+                        .tabItem {
+                            Label("Hoy", systemImage: "calendar.badge.clock")
+                        }
+                    
+                    MedicationListView(userId: user.uid, medVM: medVM)
+                        .tabItem {
+                            Label("Tratamientos", systemImage: "pills.fill")
+                        }
+                    
+                    HistoryView(authVM: authVM, medVM: medVM)
+                        .tabItem {
+                            Label("Historial", systemImage: "list.bullet.clipboard")
+                        }
+                }
+                .onAppear {
+                    medVM.startListening(userId: user.uid)
+                }
+            } else {
+                AuthView(authVM: authVM)
+            }
         }
     }
 }
