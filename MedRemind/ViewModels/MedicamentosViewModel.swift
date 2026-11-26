@@ -8,14 +8,12 @@
 import Foundation
 import FirebaseFirestore
 
-import Foundation
-import FirebaseFirestore
-
 @MainActor
 class MedicationViewModel: ObservableObject {
     @Published var medications: [Medication] = []
     @Published var doseLogs: [DoseLog] = []
     @Published var customCategories: [CustomCategory] = []
+    @Published var appointments: [MedicalAppointment] = []
     @Published var isLoading = false
     @Published var alertMessage = ""
     @Published var showAlert = false
@@ -24,6 +22,7 @@ class MedicationViewModel: ObservableObject {
     private var medsListener: ListenerRegistration?
     private var logsListener: ListenerRegistration?
     private var categoriesListener: ListenerRegistration?
+    private var appointmentsListener: ListenerRegistration?
     
     var allAvailableCategories: [String] {
         let defaults = DefaultCategory.allCases.map { $0.rawValue }
@@ -46,6 +45,14 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
+    //Citas medicas pendientes de hoy o próximas
+    var upcomingAppointments: [MedicalAppointment] {
+        let startOfToday = Calendar.current.startOfDay(for: Date())
+        return appointments
+            .filter { $0.status == .scheduled && $0.date >= startOfToday }
+            .sorted { $0.date < $1.date }
+    }
+    
     var todayHandledLogs: [DoseLog] {
         let calendar = Calendar.current
         return doseLogs
@@ -53,14 +60,12 @@ class MedicationViewModel: ObservableObject {
             .sorted { $0.takenAt > $1.takenAt }
     }
     
-    //Filtra las pendientes considerando tanto dosis ya gestionadas como ventanas horarias ya vencidas hoy
     var pendingTodayMedications: [Medication] {
         let now = Date()
         return todayMedications.filter { med in
             let handled = handledCountToday(for: med)
             if med.scheduleType == .timeOfDay {
                 let validSlots = med.activeTimeOfDaySlotsRemaining(at: now)
-                // Si ya se gestionaron todas o ya pasó la hora límite de las ventanas de hoy, desaparece de pendientes
                 let totalAllowedNow = min(med.dailyMaxDoses, validSlots + handled)
                 return handled < totalAllowedNow
             }
@@ -162,15 +167,30 @@ class MedicationViewModel: ObservableObject {
                     self?.customCategories = cats.sorted { $0.name < $1.name }
                 }
             }
+        
+        appointmentsListener = db.collection("appointments")
+            .whereField("userId", isEqualTo: userId)
+            .addSnapshotListener { [weak self] snapshot, error in
+                DispatchQueue.main.async {
+                    if let error = error {
+                        print("Error escuchando citas médicas: \(error.localizedDescription)")
+                        return
+                    }
+                    guard let documents = snapshot?.documents else { return }
+                    let items = documents.compactMap { try? $0.data(as: MedicalAppointment.self) }
+                    self?.appointments = items.sorted { $0.date > $1.date }
+                }
+            }
     }
     
     func stopListening() {
         medsListener?.remove()
         logsListener?.remove()
         categoriesListener?.remove()
+        appointmentsListener?.remove()
     }
     
-    // MARK: - Gestión de Categorías Personalizadas
+    //Gestion de Categorias Personalizadas
     
     func addCustomCategory(name: String, userId: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -273,6 +293,39 @@ class MedicationViewModel: ObservableObject {
                     self?.alertMessage = "Se anuló el registro de \(log.medicationName). La dosis vuelve a estar pendiente."
                     self?.showAlert = true
                 }
+            }
+        }
+    }
+    
+    // MARK: - Gestión de Citas Médicas
+    
+    func saveAppointment(_ appointment: MedicalAppointment) {
+        do {
+            if let id = appointment.id {
+                try db.collection("appointments").document(id).setData(from: appointment)
+            } else {
+                _ = try db.collection("appointments").addDocument(from: appointment)
+            }
+        } catch {
+            alertMessage = "Error al guardar cita: \(error.localizedDescription)"
+            showAlert = true
+        }
+    }
+    
+    func updateAppointmentStatus(_ appointment: MedicalAppointment, status: AppointmentStatus) {
+        var updated = appointment
+        updated.status = status
+        saveAppointment(updated)
+        alertMessage = "Cita '\(appointment.title)' marcada como \(status.rawValue)."
+        showAlert = true
+    }
+    
+    func deleteAppointment(_ appointment: MedicalAppointment) {
+        guard let id = appointment.id else { return }
+        db.collection("appointments").document(id).delete { [weak self] error in
+            if let error = error {
+                self?.alertMessage = "Error al eliminar cita: \(error.localizedDescription)"
+                self?.showAlert = true
             }
         }
     }

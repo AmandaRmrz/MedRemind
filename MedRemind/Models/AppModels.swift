@@ -38,6 +38,12 @@ enum DoseStatus: String, Codable, CaseIterable {
     case skipped = "Omitida"
 }
 
+enum AppointmentStatus: String, Codable, CaseIterable {
+    case scheduled = "Pendiente"
+    case attended = "Asistida"
+    case cancelled = "Cancelada"
+}
+
 struct CustomCategory: Identifiable, Codable, Hashable {
     @DocumentID var id: String?
     var name: String
@@ -84,7 +90,6 @@ struct Medication: Identifiable, Codable {
         return max(1, 24 / intervalHours)
     }
     
-    // Calcula cuántas tomas de "Momento del día" siguen vigentes según la hora actual
     func activeTimeOfDaySlotsRemaining(at now: Date = Date()) -> Int {
         let calendar = Calendar.current
         let currentHour = calendar.component(.hour, from: now)
@@ -129,4 +134,15 @@ struct DoseLog: Identifiable, Codable {
     var userId: String
     var takenAt: Date
     var status: DoseStatus
+}
+
+struct MedicalAppointment: Identifiable, Codable {
+    @DocumentID var id: String?
+    var title: String
+    var doctorName: String
+    var location: String
+    var notes: String
+    var date: Date
+    var userId: String
+    var status: AppointmentStatus = .scheduled
 }
