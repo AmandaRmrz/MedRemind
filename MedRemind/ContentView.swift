@@ -25,6 +25,11 @@ struct ContentView: View {
                             Label("Tratamientos", systemImage: "pills.fill")
                         }
                     
+                    AppointmentsView(userId: user.uid, medVM: medVM)
+                        .tabItem {
+                            Label("Citas", systemImage: "stethoscope")
+                        }
+                    
                     HistoryView(authVM: authVM, medVM: medVM)
                         .tabItem {
                             Label("Historial", systemImage: "list.bullet.clipboard")

@@ -18,7 +18,7 @@ struct TodayScheduleView: View {
         NavigationStack {
             contentView
                 .navigationTitle("Hola, \(authVM.currentUser?.name ?? "Usuario")")
-                .alert("Registro de Toma", isPresented: $medVM.showAlert) {
+                .alert("Aviso", isPresented: $medVM.showAlert) {
                     Button("OK", role: .cancel) { }
                 } message: {
                     Text(medVM.alertMessage)
@@ -41,14 +41,27 @@ struct TodayScheduleView: View {
         if medVM.isLoading {
             ProgressView("Cargando agenda...")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if medVM.pendingTodayMedications.isEmpty && medVM.todayHandledLogs.isEmpty {
+        } else if medVM.pendingTodayMedications.isEmpty && medVM.todayHandledLogs.isEmpty && medVM.upcomingAppointments.isEmpty {
             ContentUnavailableView(
-                "Sin tomas para hoy",
+                "Sin pendientes para hoy",
                 systemImage: "checkmark.seal",
-                description: Text("No tienes medicamentos activos programados para la fecha de hoy.")
+                description: Text("No tienes medicamentos ni citas médicas programadas.")
             )
         } else {
             List {
+                //SECCION OPCIONAL: PROXIMAS CITAS MEDICAS
+                if !medVM.upcomingAppointments.isEmpty {
+                    Section {
+                        ForEach(medVM.upcomingAppointments.prefix(3)) { appt in
+                            UpcomingAppointmentRow(appt: appt, medVM: medVM)
+                        }
+                    } header: {
+                        Text("Próximas citas médicas")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                    }
+                }
+                
                 //APARTADO 1: AUN DEBES TOMAR
                 Section {
                     if medVM.pendingTodayMedications.isEmpty {
@@ -106,7 +119,48 @@ struct TodayScheduleView: View {
     }
 }
 
-//Subvista para cada medicamento pendiente de hoy
+struct UpcomingAppointmentRow: View {
+    let appt: MedicalAppointment
+    @ObservedObject var medVM: MedicationViewModel
+    
+    var body: some View {
+        HStack {
+            Image(systemName: "stethoscope.circle.fill")
+                .foregroundStyle(.blue)
+                .font(.title2)
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(appt.title)
+                    .font(.headline)
+                Text(appt.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption.bold())
+                    .foregroundStyle(.blue)
+                if !appt.location.isEmpty {
+                    Text(appt.location)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            
+            Spacer()
+            
+            Button {
+                medVM.updateAppointmentStatus(appt, status: .attended)
+            } label: {
+                Text("Asistida")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.green.opacity(0.15))
+                    .foregroundStyle(.green)
+                    .cornerRadius(8)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 struct PendingMedicationRow: View {
     let med: Medication
     @ObservedObject var medVM: MedicationViewModel
@@ -183,7 +237,6 @@ struct PendingMedicationRow: View {
     }
 }
 
-//Subvista para cada dosis tomada u omitida hoy
 struct HandledLogRow: View {
     let log: DoseLog
     let onUndo: () -> Void
