@@ -21,6 +21,7 @@
 		657B6FBE30B690BD0044C039 /* TratamientosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBD30B690BD0044C039 /* TratamientosView.swift */; };
 		657B6FC030B6910F0044C039 /* HistorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBF30B6910F0044C039 /* HistorialView.swift */; };
 		65BCA4F930B67A2700074212 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 65BCA4F830B67A2700074212 /* GoogleService-Info.plist */; };
+		65BF7B7630B7C62F005BE81B /* CitasMedicasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BF7B7530B7C62F005BE81B /* CitasMedicasView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +38,7 @@
 		657B6FBD30B690BD0044C039 /* TratamientosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TratamientosView.swift; sourceTree = "<group>"; };
 		657B6FBF30B6910F0044C039 /* HistorialView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorialView.swift; sourceTree = "<group>"; };
 		65BCA4F830B67A2700074212 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "../../../GoogleService-Info.plist"; sourceTree = "<group>"; };
+		65BF7B7530B7C62F005BE81B /* CitasMedicasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitasMedicasView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +118,7 @@
 				657B6FBB30B6908F0044C039 /* AgendaHoyView.swift */,
 				657B6FBD30B690BD0044C039 /* TratamientosView.swift */,
 				657B6FBF30B6910F0044C039 /* HistorialView.swift */,
+				65BF7B7530B7C62F005BE81B /* CitasMedicasView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -211,6 +214,7 @@
 				657B6FB830B685B80044C039 /* MedicamentosViewModel.swift in Sources */,
 				654982E930B66AFA00951D4B /* AppModels.swift in Sources */,
 				657B6FB630B6853A0044C039 /* AutenticacionViewModel.swift in Sources */,
+				65BF7B7630B7C62F005BE81B /* CitasMedicasView.swift in Sources */,
 				657B6FBA30B68C150044C039 /* InicioSesionView.swift in Sources */,
 				654982D830B6692A00951D4B /* MedRemindApp.swift in Sources */,
 				657B6FBE30B690BD0044C039 /* TratamientosView.swift in Sources */,
