@@ -10,171 +10,165 @@ import SwiftUI
 struct TodayScheduleView: View {
     @ObservedObject var authVM: AuthViewModel
     @ObservedObject var medVM: MedicationViewModel
-    
     @State private var logToUndo: DoseLog?
-    @State private var showUndoConfirmation = false
+    @State private var showUndoAlert = false
+    
+    //Obtiene el nombre completo del usuario autenticado
+    private var userFullName: String {
+        let fullName = authVM.currentUser?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return fullName.isEmpty ? "Usuario" : fullName
+    }
     
     var body: some View {
         NavigationStack {
-            contentView
-                .navigationTitle("Hola, \(authVM.currentUser?.name ?? "Usuario")")
-                .alert("Aviso", isPresented: $medVM.showAlert) {
-                    Button("OK", role: .cancel) { }
-                } message: {
-                    Text(medVM.alertMessage)
-                }
-                .alert("Deshacer registro", isPresented: $showUndoConfirmation) {
-                    Button("Cancelar", role: .cancel) { }
-                    Button("Sí, deshacer", role: .destructive) {
-                        if let log = logToUndo {
-                            medVM.deleteDoseLog(log)
-                        }
-                    }
-                } message: {
-                    Text("¿Deseas anular este registro de \(logToUndo?.medicationName ?? "esta dosis")? Volverá a aparecer como pendiente.")
-                }
-        }
-    }
-    
-    @ViewBuilder
-    private var contentView: some View {
-        if medVM.isLoading {
-            ProgressView("Cargando agenda...")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if medVM.pendingTodayMedications.isEmpty && medVM.todayHandledLogs.isEmpty && medVM.upcomingAppointments.isEmpty {
-            ContentUnavailableView(
-                "Sin pendientes para hoy",
-                systemImage: "checkmark.seal",
-                description: Text("No tienes medicamentos ni citas médicas programadas.")
-            )
-        } else {
             List {
-                //SECCION OPCIONAL: PROXIMAS CITAS MEDICAS
-                if !medVM.upcomingAppointments.isEmpty {
-                    Section {
-                        ForEach(medVM.upcomingAppointments.prefix(3)) { appt in
-                            UpcomingAppointmentRow(appt: appt, medVM: medVM)
-                        }
-                    } header: {
-                        Text("Próximas citas médicas")
-                            .font(.headline)
+                //Encabezado personalizado de bienvenida con nombre completo
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Hola, \(userFullName) 👋")
+                            .font(.title2.bold())
                             .foregroundStyle(.primary)
-                    }
-                }
-                
-                //APARTADO 1: AUN DEBES TOMAR
-                Section {
-                    if medVM.pendingTodayMedications.isEmpty {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            Text("¡Ya gestionaste todas tus dosis de hoy!")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 4)
-                    } else {
-                        ForEach(medVM.pendingTodayMedications) { med in
-                            PendingMedicationRow(med: med, medVM: medVM)
-                        }
-                    }
-                } header: {
-                    Text("Aún debes tomar")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                }
-                
-                //APARTADO 2: GESTIONADAS HOY (TOMADAS Y OMITIDAS)
-                Section {
-                    if medVM.todayHandledLogs.isEmpty {
-                        Text("Aún no has tomado ni omitido ninguna pastilla hoy.")
+                        
+                        Text("Tu agenda de hoy")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                }
+                
+                //SECCION 1: Solo la 1ra cita médica mas proxima arriba de los medicamentos
+                if let nextAppointment = medVM.upcomingAppointments.first {
+                    Section("Próxima cita médica") {
+                        UpcomingAppointmentRow(appointment: nextAppointment) {
+                            medVM.updateAppointmentStatus(nextAppointment, status: .attended)
+                        }
+                    }
+                }
+                
+                //SECCION 2: Medicamentos del dia
+                Section("Aún debes tomar") {
+                    if medVM.pendingTodayMedications.isEmpty {
+                        ContentUnavailableView(
+                            "¡Todo listo por hoy!",
+                            systemImage: "checkmark.seal.fill",
+                            description: Text("No tienes tomas pendientes en este momento.")
+                        )
                     } else {
+                        ForEach(medVM.pendingTodayMedications) { med in
+                            PendingMedicationRow(
+                                medication: med,
+                                handledCount: medVM.handledCountToday(for: med),
+                                scheduleHint: medVM.scheduleHintText(for: med),
+                                onTake: { medVM.logDose(medication: med, status: .taken) },
+                                onSkip: { medVM.logDose(medication: med, status: .skipped) }
+                            )
+                        }
+                    }
+                }
+                
+                //SECCION 3: Tomas ya gestionadas hoy (con opcion de Deshacer)
+                if !medVM.todayHandledLogs.isEmpty {
+                    Section("Gestionadas hoy") {
                         ForEach(medVM.todayHandledLogs) { log in
                             HandledLogRow(log: log) {
                                 logToUndo = log
-                                showUndoConfirmation = true
+                                showUndoAlert = true
                             }
                         }
-                        .onDelete { indexSet in
-                            if let firstIndex = indexSet.first {
-                                logToUndo = medVM.todayHandledLogs[firstIndex]
-                                showUndoConfirmation = true
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Gestionadas hoy")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                } footer: {
-                    if !medVM.todayHandledLogs.isEmpty {
-                        Text("Si marcaste una toma u omisión por error, presiona «Deshacer» para devolverla a pendientes.")
-                            .font(.caption2)
                     }
                 }
+            }
+            .navigationTitle("Inicio")
+            .navigationBarTitleDisplayMode(.inline)
+            .alert("Aviso", isPresented: $medVM.showAlert) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(medVM.alertMessage)
+            }
+            .alert("Deshacer registro", isPresented: $showUndoAlert) {
+                Button("Cancelar", role: .cancel) { }
+                Button("Sí, deshacer", role: .destructive) {
+                    if let log = logToUndo {
+                        medVM.deleteDoseLog(log)
+                    }
+                }
+            } message: {
+                Text("¿Quieres anular esta toma de \(logToUndo?.medicationName ?? "este medicamento") para volver a dejarla pendiente?")
             }
         }
     }
 }
 
+//Subvista de Proxima Cita Medica
 struct UpcomingAppointmentRow: View {
-    let appt: MedicalAppointment
-    @ObservedObject var medVM: MedicationViewModel
+    let appointment: MedicalAppointment
+    let onMarkAttended: () -> Void
     
     var body: some View {
-        HStack {
-            Image(systemName: "stethoscope.circle.fill")
-                .foregroundStyle(.blue)
-                .font(.title2)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(appt.title)
-                    .font(.headline)
-                Text(appt.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(.caption.bold())
-                    .foregroundStyle(.blue)
-                if !appt.location.isEmpty {
-                    Text(appt.location)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                HStack(spacing: 6) {
+                    Image(systemName: "stethoscope")
+                        .foregroundStyle(.purple)
+                    Text(appointment.title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
                 }
+                Spacer()
+                Text("Pendiente")
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.orange.opacity(0.15))
+                    .foregroundStyle(.orange)
+                    .cornerRadius(6)
             }
             
-            Spacer()
+            Text(appointment.date.formatted(date: .abbreviated, time: .shortened))
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
             
-            Button {
-                medVM.updateAppointmentStatus(appt, status: .attended)
-            } label: {
-                Text("Asistida")
+            if !appointment.doctorName.isEmpty || !appointment.location.isEmpty {
+                Text("\(appointment.doctorName) \(appointment.location.isEmpty ? "" : "• \(appointment.location)")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            
+            Button(action: onMarkAttended) {
+                Label("Marcar como asistida", systemImage: "checkmark.circle.fill")
                     .font(.caption.bold())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
                     .background(Color.green.opacity(0.15))
                     .foregroundStyle(.green)
                     .cornerRadius(8)
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
     }
 }
 
+//Subvista de Medicamento Pendiente
 struct PendingMedicationRow: View {
-    let med: Medication
-    @ObservedObject var medVM: MedicationViewModel
+    let medication: Medication
+    let handledCount: Int
+    let scheduleHint: String
+    let onTake: () -> Void
+    let onSkip: () -> Void
     
     var body: some View {
-        let handledCount = medVM.handledCountToday(for: med)
-        
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(med.name)
+                    HStack(spacing: 6) {
+                        Image(systemName: "pills.fill")
+                            .foregroundStyle(.blue)
+                        Text(medication.name)
                             .font(.headline)
-                        Text(med.category)
+                        Text(medication.category)
                             .font(.caption2.bold())
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -182,12 +176,18 @@ struct PendingMedicationRow: View {
                             .foregroundStyle(.blue)
                             .cornerRadius(6)
                     }
-                    Text("\(med.dose) • \(med.scheduleSummary)")
+                    Text("Dosis: \(medication.dose) • \(medication.scheduleSummary)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    
+                    Text(scheduleHint)
+                        .font(.caption.bold())
+                        .foregroundStyle(.blue)
                 }
+                
                 Spacer()
-                Text("\(handledCount)/\(med.dailyMaxDoses) hoy")
+                
+                Text("\(handledCount)/\(medication.dailyMaxDoses) hoy")
                     .font(.caption.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -196,19 +196,8 @@ struct PendingMedicationRow: View {
                     .cornerRadius(8)
             }
             
-            HStack(spacing: 6) {
-                Image(systemName: med.scheduleType == .timeOfDay ? "sun.and.horizon.fill" : "clock.badge.exclamationmark")
-                    .foregroundStyle(.blue)
-                    .font(.caption)
-                Text(medVM.scheduleHintText(for: med))
-                    .font(.caption.bold())
-                    .foregroundStyle(.blue)
-            }
-            
             HStack(spacing: 12) {
-                Button {
-                    medVM.logDose(medication: med, status: .taken)
-                } label: {
+                Button(action: onTake) {
                     Label("Tomar dosis", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.bold())
                         .frame(maxWidth: .infinity)
@@ -219,65 +208,50 @@ struct PendingMedicationRow: View {
                 }
                 .buttonStyle(.plain)
                 
-                Button {
-                    medVM.logDose(medication: med, status: .skipped)
-                } label: {
+                Button(action: onSkip) {
                     Label("Omitir", systemImage: "xmark.circle")
                         .font(.subheadline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(Color.orange.opacity(0.15))
-                        .foregroundColor(.orange)
+                        .background(Color(.systemGray5))
+                        .foregroundColor(.primary)
                         .cornerRadius(8)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 }
 
+//Subvista de Toma Gestionada con Boton Deshacer
 struct HandledLogRow: View {
     let log: DoseLog
     let onUndo: () -> Void
     
-    var isTaken: Bool {
-        log.status == .taken
-    }
-    
     var body: some View {
         HStack {
-            Image(systemName: isTaken ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(isTaken ? .green : .orange)
-                .font(.title3)
+            Image(systemName: "pills.fill")
+                .foregroundStyle(log.status == .taken ? .green : .orange)
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(log.medicationName)
-                    .font(.headline)
-                HStack(spacing: 6) {
-                    Text(log.status.rawValue)
-                        .bold()
-                        .foregroundStyle(isTaken ? .green : .orange)
-                    Text("•")
-                    Text(log.takenAt.formatted(date: .omitted, time: .shortened))
-                        .bold()
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                    .font(.subheadline.bold())
+                Text("\(log.status.rawValue) a las \(log.takenAt.formatted(date: .omitted, time: .shortened))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             
             Spacer()
             
-            Button {
-                onUndo()
-            } label: {
-                Label("Deshacer", systemImage: "arrow.uturn.backward.circle")
+            Button(action: onUndo) {
+                Label("Deshacer", systemImage: "arrow.uturn.backward")
                     .font(.caption.bold())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
                     .background(Color.red.opacity(0.12))
                     .foregroundStyle(.red)
-                    .cornerRadius(8)
+                    .cornerRadius(6)
             }
             .buttonStyle(.plain)
         }

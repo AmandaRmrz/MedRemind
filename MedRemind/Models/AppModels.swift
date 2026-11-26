@@ -66,11 +66,13 @@ struct Medication: Identifiable, Codable {
     var intervalHours: Int = 8
     
     var takeInMorning: Bool = false
+    var morningDosesCount: Int = 1
     var morningTimeRange: String = "07:00 AM - 10:00 AM"
     var morningEndHour: Int = 10
     var morningEndMinute: Int = 0
     
     var takeInNight: Bool = false
+    var nightDosesCount: Int = 1
     var nightTimeRange: String = "07:00 PM - 10:00 PM"
     var nightEndHour: Int = 22
     var nightEndMinute: Int = 0
@@ -83,8 +85,9 @@ struct Medication: Identifiable, Codable {
     
     var dailyMaxDoses: Int {
         if scheduleType == .timeOfDay {
-            let count = (takeInMorning ? 1 : 0) + (takeInNight ? 1 : 0)
-            return max(1, count)
+            let mCount = takeInMorning ? max(1, morningDosesCount) : 0
+            let nCount = takeInNight ? max(1, nightDosesCount) : 0
+            return max(1, mCount + nCount)
         }
         guard intervalHours > 0 else { return 1 }
         return max(1, 24 / intervalHours)
@@ -100,13 +103,13 @@ struct Medication: Identifiable, Codable {
         if takeInMorning {
             let morningLimit = morningEndHour * 60 + morningEndMinute
             if currentTotalMinutes <= morningLimit {
-                validSlots += 1
+                validSlots += max(1, morningDosesCount)
             }
         }
         if takeInNight {
             let nightLimit = nightEndHour * 60 + nightEndMinute
             if currentTotalMinutes <= nightLimit {
-                validSlots += 1
+                validSlots += max(1, nightDosesCount)
             }
         }
         return validSlots
@@ -114,12 +117,14 @@ struct Medication: Identifiable, Codable {
     
     var scheduleSummary: String {
         if scheduleType == .timeOfDay {
+            let mText = "\(morningDosesCount) en Mañana (\(morningTimeRange))"
+            let nText = "\(nightDosesCount) en Noche (\(nightTimeRange))"
             if takeInMorning && takeInNight {
-                return "Mañana (\(morningTimeRange)) y Noche (\(nightTimeRange))"
+                return "\(mText) y \(nText)"
             } else if takeInMorning {
-                return "Mañana (\(morningTimeRange))"
+                return mText
             } else if takeInNight {
-                return "Noche (\(nightTimeRange))"
+                return nText
             }
         }
         return "Cada \(intervalHours) \(intervalHours == 1 ? "hr" : "hrs") (\(dailyMaxDoses)/día)"

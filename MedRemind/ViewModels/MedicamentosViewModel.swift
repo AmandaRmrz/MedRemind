@@ -45,7 +45,6 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
-    //Citas medicas pendientes de hoy o próximas
     var upcomingAppointments: [MedicalAppointment] {
         let startOfToday = Calendar.current.startOfDay(for: Date())
         return appointments
@@ -98,19 +97,22 @@ class MedicationViewModel: ObservableObject {
             let now = Date()
             let currentMins = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
             let morningLimit = medication.morningEndHour * 60 + medication.morningEndMinute
+            let mCount = medication.takeInMorning ? max(1, medication.morningDosesCount) : 0
+            let nCount = medication.takeInNight ? max(1, medication.nightDosesCount) : 0
             
             if medication.takeInMorning && medication.takeInNight {
-                if currentMins > morningLimit {
-                    return "Toma pendiente: Noche (\(medication.nightTimeRange))"
-                } else if handledCount == 0 {
-                    return "1ª toma: Mañana (\(medication.morningTimeRange))"
+                if currentMins > morningLimit || handledCount >= mCount {
+                    return "Pendiente en Noche (\(nCount) \(nCount == 1 ? "toma" : "tomas")): \(medication.nightTimeRange)"
                 } else {
-                    return "2ª toma: Noche (\(medication.nightTimeRange))"
+                    let faltanManana = mCount - handledCount
+                    return "Pendiente en Mañana (\(faltanManana) de \(mCount)): \(medication.morningTimeRange)"
                 }
             } else if medication.takeInMorning {
-                return "Tomar antes de las \(medication.morningTimeRange.components(separatedBy: " - ").last ?? "10:00 AM")"
+                let faltan = max(1, mCount - handledCount)
+                return "Faltan \(faltan) \(faltan == 1 ? "toma" : "tomas") antes de las \(medication.morningTimeRange.components(separatedBy: " - ").last ?? "10:00 AM")"
             } else if medication.takeInNight {
-                return "Tomar en la Noche: \(medication.nightTimeRange)"
+                let faltan = max(1, nCount - handledCount)
+                return "Faltan \(faltan) \(faltan == 1 ? "toma" : "tomas") en la Noche: \(medication.nightTimeRange)"
             }
         }
         
@@ -178,7 +180,8 @@ class MedicationViewModel: ObservableObject {
                     }
                     guard let documents = snapshot?.documents else { return }
                     let items = documents.compactMap { try? $0.data(as: MedicalAppointment.self) }
-                    self?.appointments = items.sorted { $0.date > $1.date }
+                    // Ordenadas de la más próxima a la más lejana
+                    self?.appointments = items.sorted { $0.date < $1.date }
                 }
             }
     }
@@ -297,7 +300,7 @@ class MedicationViewModel: ObservableObject {
         }
     }
     
-    // MARK: - Gestión de Citas Médicas
+    //Gestion de Citas Medicas
     
     func saveAppointment(_ appointment: MedicalAppointment) {
         do {

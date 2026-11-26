@@ -10,40 +10,39 @@ import SwiftUI
 struct AppointmentsView: View {
     let userId: String
     @ObservedObject var medVM: MedicationViewModel
-    
     @State private var showingAddForm = false
     @State private var selectedAppointment: MedicalAppointment?
-    @State private var selectedStatusFilter = "Todas"
-    @State private var appointmentToDelete: MedicalAppointment?
-    @State private var showDeleteConfirmation = false
+    @State private var selectedStatusFilter: String = "Pendiente"
+    @State private var apptToDelete: MedicalAppointment?
+    @State private var showDeleteAlert = false
     
     var statusOptions: [String] {
         ["Todas"] + AppointmentStatus.allCases.map { $0.rawValue }
     }
     
     var filteredAppointments: [MedicalAppointment] {
-        if selectedStatusFilter == "Todas" {
-            return medVM.appointments
+        medVM.appointments.filter { appt in
+            selectedStatusFilter == "Todas" || appt.status.rawValue == selectedStatusFilter
         }
-        return medVM.appointments.filter { $0.status.rawValue == selectedStatusFilter }
     }
     
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
-                Picker("Estado de cita", selection: $selectedStatusFilter) {
-                    ForEach(statusOptions, id: \.self) { status in
-                        Text(status).tag(status)
+                Picker("Estado", selection: $selectedStatusFilter) {
+                    ForEach(statusOptions, id: \.self) { st in
+                        Text(st).tag(st)
                     }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
+                .padding(.top, 4)
                 
                 if filteredAppointments.isEmpty {
                     ContentUnavailableView(
                         "Sin citas médicas",
                         systemImage: "stethoscope",
-                        description: Text("No tienes citas médicas registradas en este estado.")
+                        description: Text("No tienes citas registradas en esta categoría. Toca '+' para agendar una.")
                     )
                 } else {
                     List {
@@ -58,45 +57,41 @@ struct AppointmentsView: View {
                                                 .font(.headline)
                                                 .foregroundStyle(.primary)
                                             
-                                            if !appt.doctorName.isEmpty {
-                                                Label("Dr(a). \(appt.doctorName)", systemImage: "person.text.rectangle")
-                                                    .font(.subheadline)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                            
-                                            Label(appt.date.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar.badge.clock")
-                                                .font(.caption.bold())
-                                                .foregroundStyle(.blue)
-                                            
-                                            if !appt.location.isEmpty {
-                                                Label(appt.location, systemImage: "mappin.and.ellipse")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
+                                            Text(appt.date.formatted(date: .long, time: .shortened))
+                                                .font(.subheadline.bold())
+                                                .foregroundStyle(.purple)
                                         }
                                     }
                                     .buttonStyle(.plain)
                                     
                                     Spacer()
                                     
-                                    VStack(alignment: .trailing, spacing: 8) {
-                                        Text(appt.status.rawValue)
-                                            .font(.caption.bold())
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
-                                            .background(statusColor(appt.status).opacity(0.15))
-                                            .foregroundStyle(statusColor(appt.status))
-                                            .cornerRadius(8)
-                                        
-                                        Button(role: .destructive) {
-                                            appointmentToDelete = appt
-                                            showDeleteConfirmation = true
-                                        } label: {
-                                            Image(systemName: "trash")
-                                                .foregroundStyle(.red)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
+                                    Text(appt.status.rawValue)
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(statusColor(appt.status).opacity(0.15))
+                                        .foregroundStyle(statusColor(appt.status))
+                                        .cornerRadius(8)
+                                }
+                                
+                                if !appt.doctorName.isEmpty {
+                                    Label("Dr(a). \(appt.doctorName)", systemImage: "person.text.rectangle")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                
+                                if !appt.location.isEmpty {
+                                    Label(appt.location, systemImage: "mappin.and.ellipse")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                
+                                if !appt.notes.isEmpty {
+                                    Text("Notas: \(appt.notes)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .italic()
                                 }
                                 
                                 if appt.status == .scheduled {
@@ -104,12 +99,12 @@ struct AppointmentsView: View {
                                         Button {
                                             medVM.updateAppointmentStatus(appt, status: .attended)
                                         } label: {
-                                            Label("Marcar Asistida", systemImage: "checkmark.circle.fill")
+                                            Label("Marcar asistida", systemImage: "checkmark.circle")
                                                 .font(.caption.bold())
                                                 .frame(maxWidth: .infinity)
                                                 .padding(.vertical, 6)
-                                                .background(Color.green)
-                                                .foregroundColor(.white)
+                                                .background(Color.green.opacity(0.15))
+                                                .foregroundStyle(.green)
                                                 .cornerRadius(8)
                                         }
                                         .buttonStyle(.plain)
@@ -117,32 +112,40 @@ struct AppointmentsView: View {
                                         Button {
                                             medVM.updateAppointmentStatus(appt, status: .cancelled)
                                         } label: {
-                                            Label("Cancelar Cita", systemImage: "xmark.circle")
-                                                .font(.caption)
+                                            Label("Cancelar cita", systemImage: "xmark.circle")
+                                                .font(.caption.bold())
                                                 .frame(maxWidth: .infinity)
                                                 .padding(.vertical, 6)
-                                                .background(Color.red.opacity(0.15))
-                                                .foregroundColor(.red)
+                                                .background(Color.red.opacity(0.12))
+                                                .foregroundStyle(.red)
                                                 .cornerRadius(8)
                                         }
                                         .buttonStyle(.plain)
                                     }
+                                    .padding(.top, 2)
                                 }
                             }
                             .padding(.vertical, 4)
-                        }
-                        .onDelete { indexSet in
-                            indexSet.map { filteredAppointments[$0] }.forEach(medVM.deleteAppointment)
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    apptToDelete = appt
+                                    showDeleteAlert = true
+                                } label: {
+                                    Label("Eliminar", systemImage: "trash")
+                                }
+                            }
                         }
                     }
                 }
             }
             .navigationTitle("Citas Médicas")
             .toolbar {
-                Button {
-                    showingAddForm = true
-                } label: {
-                    Image(systemName: "plus")
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingAddForm = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
                 }
             }
             .sheet(isPresented: $showingAddForm) {
@@ -151,28 +154,34 @@ struct AppointmentsView: View {
             .sheet(item: $selectedAppointment) { appt in
                 AppointmentFormView(userId: userId, medVM: medVM, existingAppointment: appt)
             }
-            .alert("Eliminar cita", isPresented: $showDeleteConfirmation) {
+            .alert("Eliminar cita", isPresented: $showDeleteAlert) {
                 Button("Cancelar", role: .cancel) { }
                 Button("Eliminar", role: .destructive) {
-                    if let appt = appointmentToDelete {
+                    if let appt = apptToDelete {
                         medVM.deleteAppointment(appt)
                     }
                 }
             } message: {
-                Text("¿Seguro que deseas eliminar la cita '\(appointmentToDelete?.title ?? "")'?")
+                Text("¿Seguro que deseas eliminar la cita '\(apptToDelete?.title ?? "")'?")
+            }
+            .alert("Aviso", isPresented: $medVM.showAlert) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(medVM.alertMessage)
             }
         }
     }
     
     private func statusColor(_ status: AppointmentStatus) -> Color {
         switch status {
-        case .scheduled: return .blue
+        case .scheduled: return .orange
         case .attended: return .green
         case .cancelled: return .red
         }
     }
 }
 
+//Formulario de Cita Medica
 struct AppointmentFormView: View {
     @Environment(\.dismiss) var dismiss
     let userId: String
@@ -183,25 +192,34 @@ struct AppointmentFormView: View {
     @State private var doctorName = ""
     @State private var location = ""
     @State private var notes = ""
-    @State private var date = Date()
+    @State private var date = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
     @State private var status: AppointmentStatus = .scheduled
-    @State private var showValidationError = false
+    @State private var showValidationAlert = false
     
     var body: some View {
         NavigationStack {
             Form {
-                Section("Detalles de la Cita") {
-                    TextField("Motivo / Especialidad (ej. Cardiología)", text: $title)
+                Section("Detalles de la Consulta") {
+                    TextField("Especialidad o motivo (ej. Cardiología, Control)", text: $title)
                     TextField("Nombre del médico (opcional)", text: $doctorName)
-                    TextField("Clínica / Hospital / Lugar", text: $location)
+                    TextField("Clínica u hospital (opcional)", text: $location)
+                }
+                
+                Section("Fecha y Hora") {
                     DatePicker("Fecha y hora", selection: $date, displayedComponents: [.date, .hourAndMinute])
                 }
                 
-                Section("Notas y Estado") {
-                    TextField("Indicaciones (ej. Ir en ayunas)", text: $notes)
-                    Picker("Estado", selection: $status) {
-                        ForEach(AppointmentStatus.allCases, id: \.self) { st in
-                            Text(st.rawValue).tag(st)
+                Section("Indicaciones o Notas") {
+                    TextField("Ej. Acudir en ayunas, llevar exámenes...", text: $notes, axis: .vertical)
+                        .lineLimit(3...5)
+                }
+                
+                if existingAppointment != nil {
+                    Section("Estado de la Cita") {
+                        Picker("Estado", selection: $status) {
+                            ForEach(AppointmentStatus.allCases, id: \.self) { st in
+                                Text(st.rawValue).tag(st)
+                            }
                         }
                     }
                 }
@@ -214,20 +232,21 @@ struct AppointmentFormView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
                         guard !title.trimmingCharacters(in: .whitespaces).isEmpty else {
-                            showValidationError = true
+                            showValidationAlert = true
                             return
                         }
-                        let appt = MedicalAppointment(
+                        
+                        let appointment = MedicalAppointment(
                             id: existingAppointment?.id,
-                            title: title,
-                            doctorName: doctorName,
-                            location: location,
-                            notes: notes,
+                            title: title.trimmingCharacters(in: .whitespaces),
+                            doctorName: doctorName.trimmingCharacters(in: .whitespaces),
+                            location: location.trimmingCharacters(in: .whitespaces),
+                            notes: notes.trimmingCharacters(in: .whitespaces),
                             date: date,
                             userId: userId,
                             status: status
                         )
-                        medVM.saveAppointment(appt)
+                        medVM.saveAppointment(appointment)
                         dismiss()
                     }
                 }
@@ -242,7 +261,7 @@ struct AppointmentFormView: View {
                     status = appt.status
                 }
             }
-            .alert("Campo obligatorio", isPresented: $showValidationError) {
+            .alert("Campo obligatorio", isPresented: $showValidationAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text("Ingresa el motivo o especialidad de la cita médica.")

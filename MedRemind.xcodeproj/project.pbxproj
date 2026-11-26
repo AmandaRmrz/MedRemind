@@ -21,7 +21,7 @@
 		657B6FBE30B690BD0044C039 /* TratamientosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBD30B690BD0044C039 /* TratamientosView.swift */; };
 		657B6FC030B6910F0044C039 /* HistorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657B6FBF30B6910F0044C039 /* HistorialView.swift */; };
 		65BF7B7630B7C62F005BE81B /* CitasMedicasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BF7B7530B7C62F005BE81B /* CitasMedicasView.swift */; };
-		65D10EA530B890A8007B6514 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 65D10EA430B890A8007B6514 /* GoogleService-Info.plist */; };
+		65D10EA730B89625007B6514 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 65D10EA630B89625007B6514 /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,7 +38,7 @@
 		657B6FBD30B690BD0044C039 /* TratamientosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TratamientosView.swift; sourceTree = "<group>"; };
 		657B6FBF30B6910F0044C039 /* HistorialView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorialView.swift; sourceTree = "<group>"; };
 		65BF7B7530B7C62F005BE81B /* CitasMedicasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitasMedicasView.swift; sourceTree = "<group>"; };
-		65D10EA430B890A8007B6514 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "../../../GoogleService-Info.plist"; sourceTree = "<group>"; };
+		65D10EA630B89625007B6514 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -74,7 +74,7 @@
 		654982D630B6692A00951D4B /* MedRemind */ = {
 			isa = PBXGroup;
 			children = (
-				65D10EA430B890A8007B6514 /* GoogleService-Info.plist */,
+				65D10EA630B89625007B6514 /* GoogleService-Info.plist */,
 				654982E730B66A0200951D4B /* Views */,
 				654982E630B669F000951D4B /* ViewModels */,
 				654982E530B669DC00951D4B /* Models */,
@@ -197,7 +197,7 @@
 			files = (
 				654982DF30B6692E00951D4B /* Preview Assets.xcassets in Resources */,
 				654982DC30B6692E00951D4B /* Assets.xcassets in Resources */,
-				65D10EA530B890A8007B6514 /* GoogleService-Info.plist in Resources */,
+				65D10EA730B89625007B6514 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

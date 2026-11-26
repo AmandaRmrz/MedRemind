@@ -155,17 +155,19 @@ struct MedicationListView: View {
             }
             .navigationTitle("Tratamientos")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showingCategoryManager = true
-                    } label: {
-                        Label("Categorías", systemImage: "tag")
-                    }
-                    
-                    Button {
-                        showingAddForm = true
-                    } label: {
-                        Image(systemName: "plus")
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 14) {
+                        Button {
+                            showingCategoryManager = true
+                        } label: {
+                            Image(systemName: "tag")
+                        }
+                        
+                        Button {
+                            showingAddForm = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
                     }
                 }
             }
@@ -200,7 +202,6 @@ struct MedicationListView: View {
     }
 }
 
-//Vista para Crear y Eliminar Categorías Personalizadas
 struct CategoryManagerView: View {
     @Environment(\.dismiss) var dismiss
     let userId: String
@@ -279,7 +280,6 @@ struct CategoryManagerView: View {
     }
 }
 
-//Formulario de Medicamento
 struct MedicationFormView: View {
     @Environment(\.dismiss) var dismiss
     let userId: String
@@ -291,11 +291,11 @@ struct MedicationFormView: View {
     @State private var scheduleType: ScheduleType = .interval
     @State private var intervalHours = 8
     
-    @State private var takeInMorning = true
+    @State private var morningDosesCount = 1
     @State private var morningStart = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var morningEnd = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: Date()) ?? Date()
     
-    @State private var takeInNight = false
+    @State private var nightDosesCount = 0
     @State private var nightStart = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var nightEnd = Calendar.current.date(bySettingHour: 22, minute: 0, second: 0, of: Date()) ?? Date()
     
@@ -311,7 +311,7 @@ struct MedicationFormView: View {
     
     var calculatedDailyDoses: Int {
         if scheduleType == .timeOfDay {
-            return (takeInMorning ? 1 : 0) + (takeInNight ? 1 : 0)
+            return morningDosesCount + nightDosesCount
         }
         return max(1, 24 / max(1, intervalHours))
     }
@@ -377,33 +377,55 @@ struct MedicationFormView: View {
                             .padding(.vertical, 2)
                         }
                     } else {
-                        Toggle(isOn: $takeInMorning) {
-                            Label("1 en la Mañana", systemImage: "sunrise.fill")
-                                .foregroundStyle(.orange)
-                                .bold()
-                        }
-                        
-                        if takeInMorning {
+                        VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                DatePicker("De", selection: $morningStart, displayedComponents: .hourAndMinute)
-                                DatePicker("a", selection: $morningEnd, displayedComponents: .hourAndMinute)
+                                Label("En la Mañana", systemImage: "sunrise.fill")
+                                    .foregroundStyle(.orange)
+                                    .bold()
+                                Spacer()
+                                Picker("Tomas mañana", selection: $morningDosesCount) {
+                                    Text("0").tag(0)
+                                    Text("1").tag(1)
+                                    Text("2").tag(2)
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(width: 140)
                             }
-                            .font(.subheadline)
+                            
+                            if morningDosesCount > 0 {
+                                HStack {
+                                    DatePicker("De", selection: $morningStart, displayedComponents: .hourAndMinute)
+                                    DatePicker("a", selection: $morningEnd, displayedComponents: .hourAndMinute)
+                                }
+                                .font(.subheadline)
+                            }
                         }
+                        .padding(.vertical, 4)
                         
-                        Toggle(isOn: $takeInNight) {
-                            Label("1 en la Noche", systemImage: "moon.stars.fill")
-                                .foregroundStyle(.indigo)
-                                .bold()
-                        }
-                        
-                        if takeInNight {
+                        VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                DatePicker("De", selection: $nightStart, displayedComponents: .hourAndMinute)
-                                DatePicker("a", selection: $nightEnd, displayedComponents: .hourAndMinute)
+                                Label("En la Noche", systemImage: "moon.stars.fill")
+                                    .foregroundStyle(.indigo)
+                                    .bold()
+                                Spacer()
+                                Picker("Tomas noche", selection: $nightDosesCount) {
+                                    Text("0").tag(0)
+                                    Text("1").tag(1)
+                                    Text("2").tag(2)
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(width: 140)
                             }
-                            .font(.subheadline)
+                            
+                            if nightDosesCount > 0 {
+                                HStack {
+                                    DatePicker("De", selection: $nightStart, displayedComponents: .hourAndMinute)
+                                    DatePicker("a", selection: $nightEnd, displayedComponents: .hourAndMinute)
+                                }
+                                .font(.subheadline)
+                            }
                         }
+                        .padding(.vertical, 4)
                     }
                     
                     HStack {
@@ -441,84 +463,12 @@ struct MedicationFormView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
-                        guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
-                              !dose.trimmingCharacters(in: .whitespaces).isEmpty else {
-                            validationMessage = "El nombre y la dosis del medicamento son obligatorios."
-                            showValidationError = true
-                            return
-                        }
-                        
-                        if scheduleType == .timeOfDay && !takeInMorning && !takeInNight {
-                            validationMessage = "Selecciona al menos un momento del día (Mañana o Noche)."
-                            showValidationError = true
-                            return
-                        }
-                        
-                        let calendar = Calendar.current
-                        let mEndH = calendar.component(.hour, from: morningEnd)
-                        let mEndM = calendar.component(.minute, from: morningEnd)
-                        let nEndH = calendar.component(.hour, from: nightEnd)
-                        let nEndM = calendar.component(.minute, from: nightEnd)
-                        
-                        let freqText: String
-                        if scheduleType == .timeOfDay {
-                            if takeInMorning && takeInNight {
-                                freqText = "Mañana (\(formattedMorningRange)) y Noche (\(formattedNightRange))"
-                            } else if takeInMorning {
-                                freqText = "Mañana (\(formattedMorningRange))"
-                            } else {
-                                freqText = "Noche (\(formattedNightRange))"
-                            }
-                        } else {
-                            freqText = "Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")"
-                        }
-                        
-                        let med = Medication(
-                            id: existingMed?.id,
-                            name: name,
-                            dose: dose,
-                            frequency: freqText,
-                            scheduleType: scheduleType,
-                            intervalHours: intervalHours,
-                            takeInMorning: takeInMorning,
-                            morningTimeRange: formattedMorningRange,
-                            morningEndHour: mEndH,
-                            morningEndMinute: mEndM,
-                            takeInNight: takeInNight,
-                            nightTimeRange: formattedNightRange,
-                            nightEndHour: nEndH,
-                            nightEndMinute: nEndM,
-                            category: category,
-                            startDate: startDate,
-                            endDate: endDate,
-                            userId: userId,
-                            status: status
-                        )
-                        medVM.saveMedication(med)
-                        dismiss()
+                        saveAction()
                     }
                 }
             }
             .onAppear {
-                if let med = existingMed {
-                    name = med.name
-                    dose = med.dose
-                    scheduleType = med.scheduleType
-                    intervalHours = med.intervalHours
-                    takeInMorning = med.takeInMorning
-                    if let restoredMorningEnd = Calendar.current.date(bySettingHour: med.morningEndHour, minute: med.morningEndMinute, second: 0, of: Date()) {
-                        morningEnd = restoredMorningEnd
-                    }
-                    takeInNight = med.takeInNight
-                    if let restoredNightEnd = Calendar.current.date(bySettingHour: med.nightEndHour, minute: med.nightEndMinute, second: 0, of: Date()) {
-                        nightEnd = restoredNightEnd
-                    }
-                    category = med.category
-                    startDate = med.startDate
-                    endDate = med.endDate
-                    status = med.status
-                    isReminderActive = (med.status == .active)
-                }
+                loadExistingData()
             }
             .alert("Datos incompletos", isPresented: $showValidationError) {
                 Button("OK", role: .cancel) { }
@@ -526,5 +476,91 @@ struct MedicationFormView: View {
                 Text(validationMessage)
             }
         }
+    }
+    
+    private func saveAction() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
+              !dose.trimmingCharacters(in: .whitespaces).isEmpty else {
+            validationMessage = "El nombre y la dosis del medicamento son obligatorios."
+            showValidationError = true
+            return
+        }
+        
+        let takeInMorning = morningDosesCount > 0
+        let takeInNight = nightDosesCount > 0
+        
+        if scheduleType == .timeOfDay && !takeInMorning && !takeInNight {
+            validationMessage = "Elige al menos 1 toma en la Mañana o en la Noche."
+            showValidationError = true
+            return
+        }
+        
+        let calendar = Calendar.current
+        let mEndH = calendar.component(.hour, from: morningEnd)
+        let mEndM = calendar.component(.minute, from: morningEnd)
+        let nEndH = calendar.component(.hour, from: nightEnd)
+        let nEndM = calendar.component(.minute, from: nightEnd)
+        
+        let freqText: String
+        if scheduleType == .timeOfDay {
+            let mStr = "\(morningDosesCount) en Mañana (\(formattedMorningRange))"
+            let nStr = "\(nightDosesCount) en Noche (\(formattedNightRange))"
+            if takeInMorning && takeInNight {
+                freqText = "\(mStr) y \(nStr)"
+            } else if takeInMorning {
+                freqText = mStr
+            } else {
+                freqText = nStr
+            }
+        } else {
+            freqText = "Cada \(intervalHours) \(intervalHours == 1 ? "hora" : "horas")"
+        }
+        
+        let med = Medication(
+            id: existingMed?.id,
+            name: name,
+            dose: dose,
+            frequency: freqText,
+            scheduleType: scheduleType,
+            intervalHours: intervalHours,
+            takeInMorning: takeInMorning,
+            morningDosesCount: max(1, morningDosesCount),
+            morningTimeRange: formattedMorningRange,
+            morningEndHour: mEndH,
+            morningEndMinute: mEndM,
+            takeInNight: takeInNight,
+            nightDosesCount: max(1, nightDosesCount),
+            nightTimeRange: formattedNightRange,
+            nightEndHour: nEndH,
+            nightEndMinute: nEndM,
+            category: category,
+            startDate: startDate,
+            endDate: endDate,
+            userId: userId,
+            status: status
+        )
+        medVM.saveMedication(med)
+        dismiss()
+    }
+    
+    private func loadExistingData() {
+        guard let med = existingMed else { return }
+        name = med.name
+        dose = med.dose
+        scheduleType = med.scheduleType
+        intervalHours = med.intervalHours
+        morningDosesCount = med.takeInMorning ? max(1, med.morningDosesCount) : 0
+        if let restoredMorningEnd = Calendar.current.date(bySettingHour: med.morningEndHour, minute: med.morningEndMinute, second: 0, of: Date()) {
+            morningEnd = restoredMorningEnd
+        }
+        nightDosesCount = med.takeInNight ? max(1, med.nightDosesCount) : 0
+        if let restoredNightEnd = Calendar.current.date(bySettingHour: med.nightEndHour, minute: med.nightEndMinute, second: 0, of: Date()) {
+            nightEnd = restoredNightEnd
+        }
+        category = med.category
+        startDate = med.startDate
+        endDate = med.endDate
+        status = med.status
+        isReminderActive = (med.status == .active)
     }
 }

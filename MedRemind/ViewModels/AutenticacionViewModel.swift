@@ -18,51 +18,80 @@ class AuthViewModel: ObservableObject {
     @Published var showAlert = false
     
     private let db = Firestore.firestore()
+    private var authStateHandle: AuthStateDidChangeListenerHandle?
     
     init() {
         self.userSession = Auth.auth().currentUser
-        if let uid = userSession?.uid {
-            Task { await fetchUser(uid: uid) }
+        authStateHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            Task { @MainActor in
+                self?.userSession = user
+                if let uid = user?.uid {
+                    await self?.fetchUserProfile(uid: uid)
+                } else {
+                    self?.currentUser = nil
+                }
+            }
         }
     }
     
     func login(email: String, password: String) async {
-        guard validateFields(email: email, password: password) else { return }
-        isLoading = true
-        do {
-            let result = try await Auth.auth().signIn(withEmail: email, password: password)
-            self.userSession = result.user
-            await fetchUser(uid: result.user.uid)
-        } catch {
-            triggerError(error.localizedDescription)
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanEmail.isEmpty, !password.isEmpty else {
+            triggerError("Por favor completa tu correo y contraseña.")
+            return
         }
-        isLoading = false
+        
+        isLoading = true
+        defer { isLoading = false }
+        
+        do {
+            let result = try await Auth.auth().signIn(withEmail: cleanEmail, password: password)
+            self.userSession = result.user
+            await fetchUserProfile(uid: result.user.uid)
+        } catch {
+            triggerError(translateFirebaseError(error))
+        }
     }
     
     func register(name: String, email: String, password: String, profileType: ProfileType) async {
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
-            triggerError("Por favor ingresa tu nombre.")
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        guard !cleanName.isEmpty, !cleanEmail.isEmpty, !password.isEmpty else {
+            triggerError("Todos los campos son obligatorios.")
             return
         }
-        guard validateFields(email: email, password: password) else { return }
+        guard cleanEmail.contains("@"), cleanEmail.contains(".") else {
+            triggerError("Ingresa un correo electrónico válido.")
+            return
+        }
+        guard password.count >= 6 else {
+            triggerError("La contraseña debe tener al menos 6 caracteres.")
+            return
+        }
         
         isLoading = true
+        defer { isLoading = false }
+        
         do {
-            let result = try await Auth.auth().createUser(withEmail: email, password: password)
-            self.userSession = result.user
-            let newUser = AppUser(id: result.user.uid, name: name, email: email, profileType: profileType)
-            try db.collection("users").document(result.user.uid).setData(from: newUser)
+            let result = try await Auth.auth().createUser(withEmail: cleanEmail, password: password)
+            let uid = result.user.uid
+            let newUser = AppUser(id: uid, name: cleanName, email: cleanEmail, profileType: profileType)
+            
+            try db.collection("users").document(uid).setData(from: newUser)
             self.currentUser = newUser
+            self.userSession = result.user
         } catch {
-            triggerError(error.localizedDescription)
+            triggerError(translateFirebaseError(error))
         }
-        isLoading = false
     }
     
-    func fetchUser(uid: String) async {
+    func fetchUserProfile(uid: String) async {
         do {
             let snapshot = try await db.collection("users").document(uid).getDocument()
-            self.currentUser = try snapshot.data(as: AppUser.self)
+            if let user = try? snapshot.data(as: AppUser.self) {
+                self.currentUser = user
+            }
         } catch {
             print("Error obteniendo perfil: \(error.localizedDescription)")
         }
@@ -74,24 +103,36 @@ class AuthViewModel: ObservableObject {
             self.userSession = nil
             self.currentUser = nil
         } catch {
-            triggerError(error.localizedDescription)
+            triggerError("Error al cerrar sesión: \(error.localizedDescription)")
         }
     }
     
-    private func validateFields(email: String, password: String) -> Bool {
-        if email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty {
-            triggerError("Todos los campos son obligatorios.")
-            return false
+    private func translateFirebaseError(_ error: Error) -> String {
+        let nsError = error as NSError
+        guard let code = AuthErrorCode.Code(rawValue: nsError.code) else {
+            return "Ocurrió un error inesperado: \(error.localizedDescription)"
         }
-        if !email.contains("@") || !email.contains(".") {
-            triggerError("Ingresa un correo electrónico válido.")
-            return false
+        
+        switch code {
+        case .emailAlreadyInUse:
+            return "Este correo electrónico ya está registrado en otra cuenta."
+        case .invalidEmail:
+            return "El formato del correo electrónico no es válido."
+        case .weakPassword:
+            return "La contraseña es muy débil. Debe tener al menos 6 caracteres."
+        case .wrongPassword, .invalidCredential:
+            return "El correo o la contraseña son incorrectos."
+        case .userNotFound:
+            return "No existe ninguna cuenta registrada con este correo."
+        case .networkError:
+            return "Error de conexión. Verifica tu acceso a internet."
+        case .tooManyRequests:
+            return "Demasiados intentos fallidos. Intenta de nuevo más tarde."
+        case .userDisabled:
+            return "Esta cuenta ha sido deshabilitada."
+        default:
+            return "Error de autenticación: \(error.localizedDescription)"
         }
-        if password.count < 6 {
-            triggerError("La contraseña debe tener al menos 6 caracteres.")
-            return false
-        }
-        return true
     }
     
     private func triggerError(_ message: String) {
